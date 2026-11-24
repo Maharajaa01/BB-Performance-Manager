@@ -1,0 +1,363 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "autoname": "GKT-.YY.-.#####",
+ "creation": "2026-11-14 12:00:00.000000",
+ "description": "One employee's GK test: schedule, attempt, answers and result. Created by allocation; changed only by the examination service.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "paper",
+  "employee",
+  "employee_name",
+  "employee_image",
+  "department",
+  "col_main",
+  "status",
+  "batch",
+  "allocated_by",
+  "schedule_section",
+  "test_date",
+  "window_start",
+  "window_end",
+  "col_schedule",
+  "duration_minutes",
+  "question_seconds",
+  "passing_marks",
+  "randomize",
+  "attempt_section",
+  "started_on",
+  "deadline",
+  "col_attempt",
+  "submitted_on",
+  "submit_reason",
+  "result_section",
+  "total_questions",
+  "attempted",
+  "correct",
+  "incorrect",
+  "unanswered",
+  "col_result",
+  "total_marks",
+  "marks_obtained",
+  "percentage",
+  "result",
+  "answers_section",
+  "answers",
+  "system_section",
+  "allocation_key",
+  "reminded_on"
+ ],
+ "fields": [
+  {
+   "fieldname": "paper",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Question paper",
+   "options": "GK Question Paper",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "employee",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Employee",
+   "options": "Employee",
+   "read_only": 1,
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fetch_from": "employee.employee_name",
+   "fieldname": "employee_name",
+   "fieldtype": "Data",
+   "label": "Employee Name",
+   "read_only": 1
+  },
+  {
+   "fetch_from": "employee.image",
+   "fieldname": "employee_image",
+   "fieldtype": "Attach Image",
+   "hidden": 1,
+   "label": "Employee Image",
+   "read_only": 1
+  },
+  {
+   "fetch_from": "employee.department",
+   "fieldname": "department",
+   "fieldtype": "Link",
+   "label": "Department",
+   "options": "Department",
+   "read_only": 1
+  },
+  {
+   "fieldname": "col_main",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "Scheduled",
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Status",
+   "options": "Scheduled\nIn Progress\nSubmitted\nMissed\nCancelled",
+   "read_only": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "batch",
+   "fieldtype": "Data",
+   "label": "Allocation batch",
+   "read_only": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "allocated_by",
+   "fieldtype": "Link",
+   "label": "Allocated by",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "schedule_section",
+   "fieldtype": "Section Break",
+   "label": "Schedule"
+  },
+  {
+   "fieldname": "test_date",
+   "fieldtype": "Date",
+   "in_list_view": 1,
+   "label": "Test date",
+   "read_only": 1
+  },
+  {
+   "fieldname": "window_start",
+   "fieldtype": "Datetime",
+   "label": "Opens",
+   "read_only": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "window_end",
+   "fieldtype": "Datetime",
+   "label": "Closes",
+   "read_only": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "col_schedule",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "duration_minutes",
+   "fieldtype": "Int",
+   "label": "Duration (minutes)",
+   "read_only": 1
+  },
+  {
+   "description": "0 uses each question's own limit.",
+   "fieldname": "question_seconds",
+   "fieldtype": "Int",
+   "label": "Time per question (seconds)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "passing_marks",
+   "fieldtype": "Float",
+   "label": "Passing marks",
+   "read_only": 1
+  },
+  {
+   "fieldname": "randomize",
+   "fieldtype": "Check",
+   "label": "Random question order",
+   "read_only": 1
+  },
+  {
+   "fieldname": "attempt_section",
+   "fieldtype": "Section Break",
+   "label": "Attempt"
+  },
+  {
+   "fieldname": "started_on",
+   "fieldtype": "Datetime",
+   "label": "Started",
+   "read_only": 1
+  },
+  {
+   "fieldname": "deadline",
+   "fieldtype": "Datetime",
+   "label": "Must finish by",
+   "read_only": 1
+  },
+  {
+   "fieldname": "col_attempt",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "submitted_on",
+   "fieldtype": "Datetime",
+   "label": "Submitted",
+   "read_only": 1
+  },
+  {
+   "fieldname": "submit_reason",
+   "fieldtype": "Data",
+   "label": "Submitted because",
+   "read_only": 1
+  },
+  {
+   "fieldname": "result_section",
+   "fieldtype": "Section Break",
+   "label": "Result"
+  },
+  {
+   "fieldname": "total_questions",
+   "fieldtype": "Int",
+   "label": "Questions",
+   "read_only": 1
+  },
+  {
+   "fieldname": "attempted",
+   "fieldtype": "Int",
+   "label": "Attempted",
+   "read_only": 1
+  },
+  {
+   "fieldname": "correct",
+   "fieldtype": "Int",
+   "label": "Correct",
+   "read_only": 1
+  },
+  {
+   "fieldname": "incorrect",
+   "fieldtype": "Int",
+   "label": "Incorrect",
+   "read_only": 1
+  },
+  {
+   "fieldname": "unanswered",
+   "fieldtype": "Int",
+   "label": "Unanswered",
+   "read_only": 1
+  },
+  {
+   "fieldname": "col_result",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "total_marks",
+   "fieldtype": "Float",
+   "label": "Total marks",
+   "read_only": 1
+  },
+  {
+   "fieldname": "marks_obtained",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Marks obtained",
+   "read_only": 1
+  },
+  {
+   "fieldname": "percentage",
+   "fieldtype": "Percent",
+   "label": "Percentage",
+   "read_only": 1
+  },
+  {
+   "fieldname": "result",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Result",
+   "options": "\nPass\nFail",
+   "read_only": 1
+  },
+  {
+   "collapsible": 1,
+   "fieldname": "answers_section",
+   "fieldtype": "Section Break",
+   "label": "Answers"
+  },
+  {
+   "fieldname": "answers",
+   "fieldtype": "Table",
+   "label": "Answers",
+   "options": "GK Test Answer",
+   "read_only": 1
+  },
+  {
+   "collapsible": 1,
+   "fieldname": "system_section",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "allocation_key",
+   "fieldtype": "Data",
+   "hidden": 1,
+   "label": "Allocation key",
+   "read_only": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "reminded_on",
+   "fieldtype": "Datetime",
+   "label": "Reminder sent",
+   "read_only": 1
+  }
+ ],
+ "image_field": "employee_image",
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-11-14 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Bb Performance Manager",
+ "name": "GK Test Allocation",
+ "naming_rule": "Expression (old style)",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "export": 1,
+   "permlevel": 0,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager"
+  },
+  {
+   "export": 1,
+   "permlevel": 0,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Helpdesk MD"
+  },
+  {
+   "export": 1,
+   "permlevel": 0,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Helpdesk Senior Manager"
+  },
+  {
+   "export": 1,
+   "permlevel": 0,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Helpdesk Manager"
+  }
+ ],
+ "row_format": "Dynamic",
+ "search_fields": "employee_name,paper,status",
+ "sort_field": "window_start",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "employee_name",
+ "track_changes": 1
+}

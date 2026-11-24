@@ -5,3 +5,7 @@
 tags
 node_modules
 __pycache__
+# frontend build output (produced by `bench build --app bb_performance_manager`)
+bb_performance_manager/public/performance/
+bb_performance_manager/www/performance.html
+bb_performance_manager/www/performance_sw.js

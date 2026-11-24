@@ -1,0 +1,179 @@
+{
+ "actions": [],
+ "allow_rename": 1,
+ "autoname": "field:worklist_name",
+ "creation": "2026-11-14 12:00:00.000000",
+ "description": "A standard responsibility assigned to employees daily, weekly or monthly.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "worklist_name",
+  "category",
+  "frequency",
+  "col_main",
+  "is_active",
+  "start_date",
+  "end_date",
+  "rules_section",
+  "verification_required",
+  "evidence_required",
+  "col_rules",
+  "mistake",
+  "description_section",
+  "description",
+  "designations_section",
+  "designations"
+ ],
+ "fields": [
+  {
+   "fieldname": "worklist_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Worklist Name",
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "category",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Category",
+   "options": "Worklist Category"
+  },
+  {
+   "default": "Daily",
+   "fieldname": "frequency",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Frequency",
+   "options": "Daily\nWeekly\nMonthly",
+   "reqd": 1
+  },
+  {
+   "fieldname": "col_main",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "1",
+   "fieldname": "is_active",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "label": "Active"
+  },
+  {
+   "default": "Today",
+   "fieldname": "start_date",
+   "fieldtype": "Date",
+   "label": "Applies from",
+   "reqd": 1
+  },
+  {
+   "description": "Leave empty to keep it running.",
+   "fieldname": "end_date",
+   "fieldtype": "Date",
+   "label": "Applies until"
+  },
+  {
+   "fieldname": "rules_section",
+   "fieldtype": "Section Break",
+   "label": "Rules"
+  },
+  {
+   "default": "1",
+   "fieldname": "verification_required",
+   "fieldtype": "Check",
+   "label": "Needs verification by management"
+  },
+  {
+   "default": "0",
+   "fieldname": "evidence_required",
+   "fieldtype": "Check",
+   "label": "Employee must attach evidence"
+  },
+  {
+   "fieldname": "col_rules",
+   "fieldtype": "Column Break"
+  },
+  {
+   "description": "Recorded automatically when the work is not submitted by its deadline. Must be a Worklist mistake type.",
+   "fieldname": "mistake",
+   "fieldtype": "Link",
+   "label": "Mistake when missed",
+   "options": "Mistake Master"
+  },
+  {
+   "fieldname": "description_section",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "description",
+   "fieldtype": "Small Text",
+   "label": "What to do"
+  },
+  {
+   "fieldname": "designations_section",
+   "fieldtype": "Section Break",
+   "label": "Assigned designations",
+   "description": "Every Active employee holding one of these designations gets this worklist."
+  },
+  {
+   "fieldname": "designations",
+   "fieldtype": "Table",
+   "label": "Designations",
+   "options": "Worklist Master Designation",
+   "reqd": 1
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-11-18 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Bb Performance Manager",
+ "name": "Worklist Master",
+ "naming_rule": "By fieldname",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "permlevel": 0,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "permlevel": 0,
+   "read": 1,
+   "role": "Helpdesk MD",
+   "write": 1
+  },
+  {
+   "create": 1,
+   "permlevel": 0,
+   "read": 1,
+   "role": "Helpdesk Senior Manager",
+   "write": 1
+  },
+  {
+   "create": 1,
+   "permlevel": 0,
+   "read": 1,
+   "role": "Helpdesk Manager",
+   "write": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "search_fields": "frequency,category",
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1
+}

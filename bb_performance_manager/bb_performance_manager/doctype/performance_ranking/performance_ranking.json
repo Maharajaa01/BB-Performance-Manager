@@ -1,0 +1,219 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "autoname": "hash",
+ "creation": "2026-11-14 12:00:00.000000",
+ "description": "Final standing of one employee in one closed month (KPI) or week (Star Performer). Written once by the system; never edited.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "period_type",
+  "period_start",
+  "period_end",
+  "col_period",
+  "employee",
+  "employee_name",
+  "department",
+  "designation",
+  "result_section",
+  "ranked",
+  "rank",
+  "is_winner",
+  "col_result",
+  "points",
+  "mistakes",
+  "eligible_count",
+  "detail_section",
+  "ranking_rule",
+  "ranking_key",
+  "finalized_on"
+ ],
+ "fields": [
+  {
+   "fieldname": "period_type",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Period",
+   "options": "Monthly\nWeekly",
+   "read_only": 1,
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "period_start",
+   "fieldtype": "Date",
+   "in_list_view": 1,
+   "label": "Period start",
+   "read_only": 1,
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "period_end",
+   "fieldtype": "Date",
+   "label": "Period end",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "col_period",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "employee",
+   "fieldtype": "Link",
+   "in_standard_filter": 1,
+   "label": "Employee",
+   "options": "Employee",
+   "read_only": 1,
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "employee_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Employee Name",
+   "read_only": 1
+  },
+  {
+   "fieldname": "department",
+   "fieldtype": "Link",
+   "label": "Department",
+   "options": "Department",
+   "read_only": 1
+  },
+  {
+   "fieldname": "designation",
+   "fieldtype": "Link",
+   "label": "Designation",
+   "options": "Designation",
+   "read_only": 1
+  },
+  {
+   "fieldname": "result_section",
+   "fieldtype": "Section Break",
+   "label": "Result"
+  },
+  {
+   "description": "Off when the employee was employed too few days in the period.",
+   "fieldname": "ranked",
+   "fieldtype": "Check",
+   "label": "Ranked",
+   "read_only": 1
+  },
+  {
+   "fieldname": "rank",
+   "fieldtype": "Int",
+   "in_list_view": 1,
+   "label": "Rank",
+   "read_only": 1
+  },
+  {
+   "fieldname": "is_winner",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Winner",
+   "read_only": 1
+  },
+  {
+   "fieldname": "col_result",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "points",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Penalty points",
+   "read_only": 1
+  },
+  {
+   "fieldname": "mistakes",
+   "fieldtype": "Int",
+   "label": "Mistakes",
+   "read_only": 1
+  },
+  {
+   "fieldname": "eligible_count",
+   "fieldtype": "Int",
+   "label": "Employees ranked in the period",
+   "read_only": 1
+  },
+  {
+   "collapsible": 1,
+   "fieldname": "detail_section",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "ranking_rule",
+   "fieldtype": "Small Text",
+   "label": "Ranking rule used",
+   "read_only": 1
+  },
+  {
+   "fieldname": "ranking_key",
+   "fieldtype": "Data",
+   "hidden": 1,
+   "label": "Ranking key",
+   "read_only": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "finalized_on",
+   "fieldtype": "Datetime",
+   "label": "Finalized on",
+   "read_only": 1
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-11-14 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Bb Performance Manager",
+ "name": "Performance Ranking",
+ "naming_rule": "Random",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "delete": 1,
+   "export": 1,
+   "permlevel": 0,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager"
+  },
+  {
+   "export": 1,
+   "permlevel": 0,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Helpdesk MD"
+  },
+  {
+   "export": 1,
+   "permlevel": 0,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Helpdesk Senior Manager"
+  },
+  {
+   "export": 1,
+   "permlevel": 0,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Helpdesk Manager"
+  }
+ ],
+ "row_format": "Dynamic",
+ "sort_field": "period_start",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "employee_name",
+ "track_changes": 0
+}

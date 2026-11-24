@@ -1,0 +1,490 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "autoname": "MIS-.YY.-.#####",
+ "creation": "2026-11-14 12:00:00.000000",
+ "description": "A mistake recorded against an employee. Acknowledgement and dispute changes go through the EPMS app so the audit trail stays complete.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "employee_section",
+  "employee",
+  "employee_name",
+  "employee_image",
+  "col_employee",
+  "department",
+  "designation",
+  "mistake_section",
+  "mistake",
+  "mistake_title",
+  "category",
+  "mistake_date",
+  "mistake_time",
+  "col_mistake",
+  "points",
+  "default_points",
+  "points_overridden",
+  "override_reason",
+  "description_section",
+  "description",
+  "recorded_by",
+  "recorded_on",
+  "evidence_section",
+  "identified_by",
+  "identified_by_name",
+  "col_evidence",
+  "proof_photo",
+  "acknowledgement_photo",
+  "acknowledgement_section",
+  "acknowledgement_status",
+  "acknowledgement_deadline",
+  "acknowledged_on",
+  "col_ack",
+  "employee_comments",
+  "dispute_reason",
+  "disputed_on",
+  "resolution_section",
+  "resolution_status",
+  "resolved_by",
+  "resolved_on",
+  "col_resolution",
+  "points_before_resolution",
+  "resolution_remarks",
+  "record_section",
+  "record_status",
+  "cancelled_by",
+  "cancelled_on",
+  "cancel_reason",
+  "col_record",
+  "source_type",
+  "source_doctype",
+  "source_name",
+  "auto_key",
+  "request_id"
+ ],
+ "fields": [
+  {
+   "fieldname": "employee_section",
+   "fieldtype": "Section Break",
+   "label": "Employee"
+  },
+  {
+   "fieldname": "employee",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Employee",
+   "options": "Employee",
+   "reqd": 1,
+   "search_index": 1,
+   "set_only_once": 1
+  },
+  {
+   "fetch_from": "employee.employee_name",
+   "fieldname": "employee_name",
+   "fieldtype": "Data",
+   "label": "Employee Name",
+   "read_only": 1
+  },
+  {
+   "fetch_from": "employee.image",
+   "fieldname": "employee_image",
+   "fieldtype": "Attach Image",
+   "hidden": 1,
+   "label": "Employee Image",
+   "read_only": 1
+  },
+  {
+   "fieldname": "col_employee",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fetch_from": "employee.department",
+   "fieldname": "department",
+   "fieldtype": "Link",
+   "in_standard_filter": 1,
+   "label": "Department",
+   "options": "Department",
+   "read_only": 1
+  },
+  {
+   "fetch_from": "employee.designation",
+   "fieldname": "designation",
+   "fieldtype": "Link",
+   "label": "Designation",
+   "options": "Designation",
+   "read_only": 1
+  },
+  {
+   "fieldname": "mistake_section",
+   "fieldtype": "Section Break",
+   "label": "Mistake"
+  },
+  {
+   "fieldname": "mistake",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Mistake",
+   "options": "Mistake Master",
+   "reqd": 1,
+   "set_only_once": 1
+  },
+  {
+   "fetch_from": "mistake.mistake_name",
+   "fieldname": "mistake_title",
+   "fieldtype": "Small Text",
+   "label": "Mistake Name",
+   "read_only": 1
+  },
+  {
+   "fetch_from": "mistake.category",
+   "fieldname": "category",
+   "fieldtype": "Link",
+   "in_standard_filter": 1,
+   "label": "Category",
+   "options": "Mistake Category",
+   "read_only": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "mistake_date",
+   "fieldtype": "Date",
+   "in_list_view": 1,
+   "label": "Date",
+   "reqd": 1,
+   "search_index": 1,
+   "set_only_once": 1
+  },
+  {
+   "fieldname": "mistake_time",
+   "fieldtype": "Time",
+   "label": "Time",
+   "set_only_once": 1
+  },
+  {
+   "fieldname": "col_mistake",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "points",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Points",
+   "non_negative": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "default_points",
+   "fieldtype": "Float",
+   "label": "Default points",
+   "read_only": 1
+  },
+  {
+   "fieldname": "points_overridden",
+   "fieldtype": "Check",
+   "label": "Points changed by recorder",
+   "read_only": 1
+  },
+  {
+   "depends_on": "points_overridden",
+   "fieldname": "override_reason",
+   "fieldtype": "Small Text",
+   "label": "Why the points were changed",
+   "read_only": 1
+  },
+  {
+   "fieldname": "description_section",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "description",
+   "fieldtype": "Small Text",
+   "label": "What happened",
+   "set_only_once": 1
+  },
+  {
+   "fieldname": "recorded_by",
+   "fieldtype": "Link",
+   "label": "Recorded by",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "recorded_on",
+   "fieldtype": "Datetime",
+   "label": "Recorded on",
+   "read_only": 1
+  },
+  {
+   "fieldname": "evidence_section",
+   "fieldtype": "Section Break",
+   "label": "Evidence"
+  },
+  {
+   "description": "The employee who spotted the mistake. Can be anyone in the academy.",
+   "fieldname": "identified_by",
+   "fieldtype": "Link",
+   "label": "Identified by",
+   "options": "Employee",
+   "set_only_once": 1
+  },
+  {
+   "fetch_from": "identified_by.employee_name",
+   "fieldname": "identified_by_name",
+   "fieldtype": "Data",
+   "label": "Identified by (name)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "col_evidence",
+   "fieldtype": "Column Break"
+  },
+  {
+   "description": "Added from the Performance app by the recorder or the employee's management.",
+   "fieldname": "proof_photo",
+   "fieldtype": "Attach Image",
+   "label": "Photo proof",
+   "read_only": 1
+  },
+  {
+   "description": "Selfie of the recorder with the staff member who made the mistake. Taken in the Performance app.",
+   "fieldname": "acknowledgement_photo",
+   "fieldtype": "Attach Image",
+   "label": "Acknowledgement Photo",
+   "read_only": 1
+  },
+  {
+   "fieldname": "acknowledgement_section",
+   "fieldtype": "Section Break",
+   "label": "Employee acknowledgement"
+  },
+  {
+   "default": "Pending",
+   "fieldname": "acknowledgement_status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Acknowledgement",
+   "options": "Pending\nAgreed\nDisputed\nAuto-Acknowledged",
+   "read_only": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "acknowledgement_deadline",
+   "fieldtype": "Datetime",
+   "label": "Respond by",
+   "read_only": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "acknowledged_on",
+   "fieldtype": "Datetime",
+   "label": "Acknowledged on",
+   "read_only": 1
+  },
+  {
+   "fieldname": "col_ack",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "employee_comments",
+   "fieldtype": "Small Text",
+   "label": "Employee comments",
+   "read_only": 1
+  },
+  {
+   "depends_on": "eval:doc.acknowledgement_status=='Disputed'",
+   "fieldname": "dispute_reason",
+   "fieldtype": "Small Text",
+   "label": "Dispute reason",
+   "read_only": 1
+  },
+  {
+   "depends_on": "disputed_on",
+   "fieldname": "disputed_on",
+   "fieldtype": "Datetime",
+   "label": "Disputed on",
+   "read_only": 1
+  },
+  {
+   "depends_on": "eval:doc.acknowledgement_status=='Disputed'",
+   "fieldname": "resolution_section",
+   "fieldtype": "Section Break",
+   "label": "Dispute resolution"
+  },
+  {
+   "fieldname": "resolution_status",
+   "fieldtype": "Select",
+   "in_standard_filter": 1,
+   "label": "Resolution",
+   "options": "\nUpheld\nPoints Reduced\nWithdrawn",
+   "read_only": 1
+  },
+  {
+   "fieldname": "resolved_by",
+   "fieldtype": "Link",
+   "label": "Resolved by",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "resolved_on",
+   "fieldtype": "Datetime",
+   "label": "Resolved on",
+   "read_only": 1
+  },
+  {
+   "fieldname": "col_resolution",
+   "fieldtype": "Column Break"
+  },
+  {
+   "depends_on": "eval:doc.resolution_status=='Points Reduced'",
+   "fieldname": "points_before_resolution",
+   "fieldtype": "Float",
+   "label": "Points before resolution",
+   "read_only": 1
+  },
+  {
+   "fieldname": "resolution_remarks",
+   "fieldtype": "Small Text",
+   "label": "Resolution remarks",
+   "read_only": 1
+  },
+  {
+   "collapsible": 1,
+   "fieldname": "record_section",
+   "fieldtype": "Section Break",
+   "label": "Record"
+  },
+  {
+   "default": "Active",
+   "fieldname": "record_status",
+   "fieldtype": "Select",
+   "in_standard_filter": 1,
+   "label": "Record status",
+   "options": "Active\nCancelled",
+   "read_only": 1,
+   "search_index": 1
+  },
+  {
+   "depends_on": "eval:doc.record_status=='Cancelled'",
+   "fieldname": "cancelled_by",
+   "fieldtype": "Link",
+   "label": "Cancelled by",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "depends_on": "eval:doc.record_status=='Cancelled'",
+   "fieldname": "cancelled_on",
+   "fieldtype": "Datetime",
+   "label": "Cancelled on",
+   "read_only": 1
+  },
+  {
+   "depends_on": "eval:doc.record_status=='Cancelled'",
+   "fieldname": "cancel_reason",
+   "fieldtype": "Small Text",
+   "label": "Cancel reason",
+   "read_only": 1
+  },
+  {
+   "fieldname": "col_record",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "Manual",
+   "fieldname": "source_type",
+   "fieldtype": "Select",
+   "in_standard_filter": 1,
+   "label": "Source",
+   "options": "Manual\nWorklist\nAttendance",
+   "read_only": 1
+  },
+  {
+   "fieldname": "source_doctype",
+   "fieldtype": "Link",
+   "label": "Source document type",
+   "options": "DocType",
+   "read_only": 1
+  },
+  {
+   "fieldname": "source_name",
+   "fieldtype": "Dynamic Link",
+   "label": "Source document",
+   "options": "source_doctype",
+   "read_only": 1
+  },
+  {
+   "fieldname": "auto_key",
+   "fieldtype": "Data",
+   "hidden": 1,
+   "label": "Automation key",
+   "read_only": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "request_id",
+   "fieldtype": "Data",
+   "hidden": 1,
+   "label": "Request ID",
+   "read_only": 1,
+   "unique": 1
+  }
+ ],
+ "image_field": "employee_image",
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-11-23 12:40:14.651429",
+ "modified_by": "Administrator",
+ "module": "Bb Performance Manager",
+ "name": "Employee Mistake",
+ "naming_rule": "Expression (old style)",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "export": 1,
+   "permlevel": 0,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "write": 1
+  },
+  {
+   "create": 1,
+   "export": 1,
+   "permlevel": 0,
+   "read": 1,
+   "report": 1,
+   "role": "Helpdesk MD",
+   "write": 1
+  },
+  {
+   "create": 1,
+   "export": 1,
+   "permlevel": 0,
+   "read": 1,
+   "report": 1,
+   "role": "Helpdesk Senior Manager",
+   "write": 1
+  },
+  {
+   "create": 1,
+   "export": 1,
+   "permlevel": 0,
+   "read": 1,
+   "report": 1,
+   "role": "Helpdesk Manager",
+   "write": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "search_fields": "employee_name,mistake",
+ "show_title_field_in_link": 1,
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "employee_name",
+ "track_changes": 1
+}

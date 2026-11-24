@@ -1,0 +1,503 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "creation": "2026-11-14 12:00:00.000000",
+ "description": "Every configurable rule of the BB Academy performance system.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "automation_section",
+  "enable_automation",
+  "col_automation",
+  "managers_see_all",
+  "mistake_section",
+  "default_mistake_points",
+  "allow_points_override",
+  "duplicate_window_minutes",
+  "col_mistake",
+  "enable_auto_acknowledgement",
+  "acknowledgement_period_hours",
+  "identifier_designations",
+  "ranking_section",
+  "enable_monthly_kpi",
+  "enable_star_performer",
+  "count_disputed_mistakes",
+  "col_ranking",
+  "tie_breaker_1",
+  "tie_breaker_2",
+  "tie_breaker_3",
+  "eligibility_section",
+  "excluded_departments",
+  "col_eligibility",
+  "minimum_days_in_period",
+  "week_section",
+  "week_start_day",
+  "col_week",
+  "week_end_day",
+  "results_section",
+  "results_final_after_days",
+  "rankings_start_date",
+  "col_results",
+  "leaderboard_visibility",
+  "escalation_section",
+  "manager_threshold",
+  "senior_manager_threshold",
+  "md_threshold",
+  "col_escalation",
+  "escalation_window",
+  "meeting_due_days",
+  "meeting_reminder_days",
+  "worklist_section",
+  "daily_deadline_time",
+  "weekly_deadline_day",
+  "monthly_deadline_day",
+  "col_worklist",
+  "auto_missed_worklist_mistake",
+  "worklist_verification_default",
+  "rework_days",
+  "attendance_section",
+  "attendance_rules",
+  "attendance_lookback_days",
+  "referral_section",
+  "referral_reviewer_roles",
+  "col_referral",
+  "referral_daily_limit",
+  "exam_section",
+  "default_test_minutes",
+  "default_question_seconds",
+  "col_exam",
+  "result_visibility",
+  "show_answer_review"
+ ],
+ "fields": [
+  {
+   "fieldname": "automation_section",
+   "fieldtype": "Section Break",
+   "label": "Automation"
+  },
+  {
+   "default": "0",
+   "description": "Master switch for every scheduled job (auto-acknowledgement, worklist generation, missed tasks, attendance mistakes, escalations, period snapshots). Leave off until the rules below are set.",
+   "fieldname": "enable_automation",
+   "fieldtype": "Check",
+   "label": "Enable scheduled automation"
+  },
+  {
+   "fieldname": "col_automation",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "1",
+   "description": "When off, a Helpdesk Manager only sees and records for the employees below them in Reports To. Senior Managers and the MD always see everyone.",
+   "fieldname": "managers_see_all",
+   "fieldtype": "Check",
+   "label": "Managers can act on every employee"
+  },
+  {
+   "fieldname": "mistake_section",
+   "fieldtype": "Section Break",
+   "label": "Mistakes"
+  },
+  {
+   "default": "1",
+   "fieldname": "default_mistake_points",
+   "fieldtype": "Float",
+   "label": "Default points for a new mistake type",
+   "non_negative": 1,
+   "reqd": 1
+  },
+  {
+   "default": "1",
+   "fieldname": "allow_points_override",
+   "fieldtype": "Check",
+   "label": "Managers may change points when recording a mistake"
+  },
+  {
+   "default": "2",
+   "fieldname": "duplicate_window_minutes",
+   "fieldtype": "Int",
+   "label": "Treat the same mistake recorded again within (minutes) as a duplicate",
+   "non_negative": 1
+  },
+  {
+   "fieldname": "col_mistake",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "1",
+   "fieldname": "enable_auto_acknowledgement",
+   "fieldtype": "Check",
+   "label": "Auto-acknowledge mistakes after the deadline"
+  },
+  {
+   "default": "24",
+   "description": "The deadline is the first midnight (site time) after the recorded time plus this period.",
+   "fieldname": "acknowledgement_period_hours",
+   "fieldtype": "Int",
+   "label": "Acknowledgement period (hours)",
+   "reqd": 1
+  },
+  {
+   "description": "Only active staff with these designations (Posting Staff and Higher Posting Staff) appear in the \"Identified by\" list when recording a mistake.",
+   "fieldname": "identifier_designations",
+   "fieldtype": "Table MultiSelect",
+   "label": "Who can be \"Identified by\"",
+   "options": "Performance Identifier Designation"
+  },
+  {
+   "fieldname": "ranking_section",
+   "fieldtype": "Section Break",
+   "label": "KPI and Star Performer"
+  },
+  {
+   "default": "1",
+   "fieldname": "enable_monthly_kpi",
+   "fieldtype": "Check",
+   "label": "Monthly KPI leaderboard"
+  },
+  {
+   "default": "1",
+   "fieldname": "enable_star_performer",
+   "fieldtype": "Check",
+   "label": "Weekly Star Performer"
+  },
+  {
+   "default": "1",
+   "fieldname": "count_disputed_mistakes",
+   "fieldtype": "Check",
+   "label": "Count disputed mistakes until they are resolved"
+  },
+  {
+   "fieldname": "col_ranking",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "Fewer mistakes",
+   "fieldname": "tie_breaker_1",
+   "fieldtype": "Select",
+   "label": "First tie-breaker after points",
+   "options": "\nFewer mistakes\nHigher GK exam average\nMore worklists on time"
+  },
+  {
+   "fieldname": "tie_breaker_2",
+   "fieldtype": "Select",
+   "label": "Second tie-breaker",
+   "options": "\nFewer mistakes\nHigher GK exam average\nMore worklists on time"
+  },
+  {
+   "description": "Employees still tied after every tie-breaker share the rank.",
+   "fieldname": "tie_breaker_3",
+   "fieldtype": "Select",
+   "label": "Third tie-breaker",
+   "options": "\nFewer mistakes\nHigher GK exam average\nMore worklists on time"
+  },
+  {
+   "fieldname": "eligibility_section",
+   "fieldtype": "Section Break",
+   "label": "Who is ranked"
+  },
+  {
+   "fieldname": "excluded_departments",
+   "fieldtype": "Table MultiSelect",
+   "label": "Departments left out of rankings",
+   "options": "Performance Excluded Department"
+  },
+  {
+   "fieldname": "col_eligibility",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "0",
+   "description": "Employees who joined too late in a month or week are listed but not ranked.",
+   "fieldname": "minimum_days_in_period",
+   "fieldtype": "Int",
+   "label": "Minimum days employed in the period",
+   "non_negative": 1
+  },
+  {
+   "fieldname": "week_section",
+   "fieldtype": "Section Break",
+   "label": "Star Performer week"
+  },
+  {
+   "default": "Monday",
+   "fieldname": "week_start_day",
+   "fieldtype": "Select",
+   "label": "Week starts on",
+   "options": "Monday\nTuesday\nWednesday\nThursday\nFriday\nSaturday\nSunday",
+   "reqd": 1
+  },
+  {
+   "fieldname": "col_week",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "Saturday",
+   "fieldname": "week_end_day",
+   "fieldtype": "Select",
+   "label": "Week ends on",
+   "options": "Monday\nTuesday\nWednesday\nThursday\nFriday\nSaturday\nSunday",
+   "reqd": 1
+  },
+  {
+   "fieldname": "results_section",
+   "fieldtype": "Section Break",
+   "label": "Results and visibility"
+  },
+  {
+   "default": "3",
+   "description": "A finished month or week stays provisional this many days so open acknowledgements and disputes can settle. Then the ranking is saved to history and never changes.",
+   "fieldname": "results_final_after_days",
+   "fieldtype": "Int",
+   "label": "Results become final after (days)",
+   "non_negative": 1
+  },
+  {
+   "description": "Months and weeks that end before this date are never ranked or added to winner history (the system was not recording mistakes then).",
+   "fieldname": "rankings_start_date",
+   "fieldtype": "Date",
+   "label": "Rankings start on"
+  },
+  {
+   "fieldname": "col_results",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "Top three and their own rank",
+   "description": "Management always sees the full leaderboard.",
+   "fieldname": "leaderboard_visibility",
+   "fieldtype": "Select",
+   "label": "Employees see",
+   "options": "Top three and their own rank\nThe full leaderboard",
+   "reqd": 1
+  },
+  {
+   "fieldname": "escalation_section",
+   "fieldtype": "Section Break",
+   "label": "Meetings and escalation"
+  },
+  {
+   "default": "3",
+   "fieldname": "manager_threshold",
+   "fieldtype": "Int",
+   "label": "Manager meeting at (mistakes)",
+   "reqd": 1
+  },
+  {
+   "default": "5",
+   "fieldname": "senior_manager_threshold",
+   "fieldtype": "Int",
+   "label": "Senior Manager meeting at (mistakes)",
+   "reqd": 1
+  },
+  {
+   "default": "10",
+   "fieldname": "md_threshold",
+   "fieldtype": "Int",
+   "label": "Managing Director meeting at (mistakes)",
+   "reqd": 1
+  },
+  {
+   "fieldname": "col_escalation",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "Calendar month",
+   "fieldname": "escalation_window",
+   "fieldtype": "Select",
+   "label": "Count mistakes over",
+   "options": "Calendar month\nStar Performer week\nAll time",
+   "reqd": 1
+  },
+  {
+   "default": "3",
+   "fieldname": "meeting_due_days",
+   "fieldtype": "Int",
+   "label": "Hold the meeting within (days)",
+   "reqd": 1
+  },
+  {
+   "default": "1",
+   "fieldname": "meeting_reminder_days",
+   "fieldtype": "Int",
+   "label": "Remind the responsible person every (days)",
+   "non_negative": 1
+  },
+  {
+   "fieldname": "worklist_section",
+   "fieldtype": "Section Break",
+   "label": "Worklists"
+  },
+  {
+   "default": "23:59:00",
+   "fieldname": "daily_deadline_time",
+   "fieldtype": "Time",
+   "label": "Daily worklists due at",
+   "reqd": 1
+  },
+  {
+   "default": "Saturday",
+   "fieldname": "weekly_deadline_day",
+   "fieldtype": "Select",
+   "label": "Weekly worklists due on",
+   "options": "Monday\nTuesday\nWednesday\nThursday\nFriday\nSaturday\nSunday",
+   "reqd": 1
+  },
+  {
+   "default": "31",
+   "description": "Days past the month's end use the last day (31 means the last day of every month).",
+   "fieldname": "monthly_deadline_day",
+   "fieldtype": "Int",
+   "label": "Monthly worklists due on day",
+   "reqd": 1
+  },
+  {
+   "fieldname": "col_worklist",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "1",
+   "fieldname": "auto_missed_worklist_mistake",
+   "fieldtype": "Check",
+   "label": "Record a mistake for missed worklists"
+  },
+  {
+   "default": "1",
+   "fieldname": "worklist_verification_default",
+   "fieldtype": "Check",
+   "label": "New worklists need verification"
+  },
+  {
+   "default": "1",
+   "fieldname": "rework_days",
+   "fieldtype": "Int",
+   "label": "Days allowed to resubmit rejected work",
+   "non_negative": 1
+  },
+  {
+   "fieldname": "attendance_section",
+   "fieldtype": "Section Break",
+   "label": "Attendance mistakes"
+  },
+  {
+   "description": "Every rule is off until you enable it. Mistakes are created from HRMS Attendance and Employee Checkin after each day ends, and withdrawn if the attendance is later corrected or cancelled.",
+   "fieldname": "attendance_rules",
+   "fieldtype": "Table",
+   "label": "Rules",
+   "options": "Attendance Mistake Rule"
+  },
+  {
+   "default": "7",
+   "description": "Corrections to attendance older than this are not reconciled.",
+   "fieldname": "attendance_lookback_days",
+   "fieldtype": "Int",
+   "label": "Re-check the last (days)",
+   "non_negative": 1
+  },
+  {
+   "fieldname": "referral_section",
+   "fieldtype": "Section Break",
+   "label": "Employee referrals"
+  },
+  {
+   "description": "Only these roles see candidate details and update referral status. Staff always see their own referrals.",
+   "fieldname": "referral_reviewer_roles",
+   "fieldtype": "Table MultiSelect",
+   "label": "Who reviews referrals",
+   "options": "Performance Role"
+  },
+  {
+   "fieldname": "col_referral",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "10",
+   "fieldname": "referral_daily_limit",
+   "fieldtype": "Int",
+   "label": "Referrals one employee may submit per day",
+   "non_negative": 1
+  },
+  {
+   "fieldname": "exam_section",
+   "fieldtype": "Section Break",
+   "label": "GK examinations"
+  },
+  {
+   "default": "30",
+   "fieldname": "default_test_minutes",
+   "fieldtype": "Int",
+   "label": "Default test duration (minutes)",
+   "reqd": 1
+  },
+  {
+   "default": "60",
+   "fieldname": "default_question_seconds",
+   "fieldtype": "Int",
+   "label": "Default time per question (seconds)",
+   "non_negative": 1
+  },
+  {
+   "fieldname": "col_exam",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "Right after submitting",
+   "fieldname": "result_visibility",
+   "fieldtype": "Select",
+   "label": "Employees see their result",
+   "options": "Right after submitting\nAfter the test window closes\nNot shown",
+   "reqd": 1
+  },
+  {
+   "default": "1",
+   "fieldname": "show_answer_review",
+   "fieldtype": "Check",
+   "label": "Show correct answers with the result"
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "issingle": 1,
+ "links": [],
+ "modified": "2026-11-23 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Bb Performance Manager",
+ "name": "Performance Management Settings",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "permlevel": 0,
+   "read": 1,
+   "role": "System Manager",
+   "write": 1
+  },
+  {
+   "create": 1,
+   "permlevel": 0,
+   "read": 1,
+   "role": "Helpdesk MD",
+   "write": 1
+  },
+  {
+   "export": 1,
+   "permlevel": 0,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Helpdesk Senior Manager"
+  },
+  {
+   "export": 1,
+   "permlevel": 0,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Helpdesk Manager"
+  }
+ ],
+ "row_format": "Dynamic",
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1
+}

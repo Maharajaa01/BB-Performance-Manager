@@ -1,0 +1,201 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "autoname": "GKQ-.#####",
+ "creation": "2026-11-14 12:00:00.000000",
+ "description": "A question in the GK question bank. Employees never read this directly; tests copy the question when they start.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "question",
+  "question_type",
+  "category",
+  "difficulty",
+  "col_main",
+  "marks",
+  "time_limit_seconds",
+  "is_active",
+  "options_section",
+  "option_a",
+  "option_b",
+  "col_options",
+  "option_c",
+  "option_d",
+  "answer_section",
+  "correct_answer",
+  "explanation",
+  "question_key"
+ ],
+ "fields": [
+  {
+   "fieldname": "question",
+   "fieldtype": "Small Text",
+   "in_list_view": 1,
+   "label": "Question",
+   "reqd": 1
+  },
+  {
+   "default": "Single Choice",
+   "fieldname": "question_type",
+   "fieldtype": "Select",
+   "label": "Question type",
+   "options": "Single Choice",
+   "reqd": 1
+  },
+  {
+   "fieldname": "category",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Category",
+   "options": "GK Question Category",
+   "reqd": 1
+  },
+  {
+   "default": "Medium",
+   "fieldname": "difficulty",
+   "fieldtype": "Select",
+   "in_standard_filter": 1,
+   "label": "Difficulty",
+   "options": "Easy\nMedium\nHard",
+   "reqd": 1
+  },
+  {
+   "fieldname": "col_main",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "1",
+   "fieldname": "marks",
+   "fieldtype": "Float",
+   "label": "Marks",
+   "non_negative": 1,
+   "reqd": 1
+  },
+  {
+   "default": "0",
+   "description": "0 uses the paper's or the default time per question.",
+   "fieldname": "time_limit_seconds",
+   "fieldtype": "Int",
+   "label": "Time limit (seconds)",
+   "non_negative": 1
+  },
+  {
+   "default": "1",
+   "fieldname": "is_active",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "label": "Active"
+  },
+  {
+   "fieldname": "options_section",
+   "fieldtype": "Section Break",
+   "label": "Options"
+  },
+  {
+   "fieldname": "option_a",
+   "fieldtype": "Small Text",
+   "label": "Option A",
+   "reqd": 1
+  },
+  {
+   "fieldname": "option_b",
+   "fieldtype": "Small Text",
+   "label": "Option B",
+   "reqd": 1
+  },
+  {
+   "fieldname": "col_options",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "option_c",
+   "fieldtype": "Small Text",
+   "label": "Option C",
+   "reqd": 1
+  },
+  {
+   "fieldname": "option_d",
+   "fieldtype": "Small Text",
+   "label": "Option D",
+   "reqd": 1
+  },
+  {
+   "fieldname": "answer_section",
+   "fieldtype": "Section Break",
+   "label": "Answer"
+  },
+  {
+   "fieldname": "correct_answer",
+   "fieldtype": "Select",
+   "label": "Correct answer",
+   "options": "\nA\nB\nC\nD",
+   "reqd": 1
+  },
+  {
+   "description": "Shown with the result when answer review is on.",
+   "fieldname": "explanation",
+   "fieldtype": "Small Text",
+   "label": "Explanation"
+  },
+  {
+   "fieldname": "question_key",
+   "fieldtype": "Data",
+   "hidden": 1,
+   "label": "Duplicate key",
+   "read_only": 1,
+   "search_index": 1
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-11-14 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Bb Performance Manager",
+ "name": "GK Question",
+ "naming_rule": "Expression (old style)",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "permlevel": 0,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "permlevel": 0,
+   "read": 1,
+   "role": "Helpdesk MD",
+   "write": 1
+  },
+  {
+   "create": 1,
+   "permlevel": 0,
+   "read": 1,
+   "role": "Helpdesk Senior Manager",
+   "write": 1
+  },
+  {
+   "create": 1,
+   "permlevel": 0,
+   "read": 1,
+   "role": "Helpdesk Manager",
+   "write": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "search_fields": "category,difficulty",
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "question",
+ "track_changes": 1
+}

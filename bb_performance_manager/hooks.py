@@ -21,6 +21,45 @@ app_license = "mit"
 # 	}
 # ]
 
+# Installation / migration
+# ------------------------
+# Live sites: `bench --site <site> execute bb_performance_manager.setup.install.sync`
+# syncs only this app (see docs/CODEBASE_ANALYSIS.md, "Conflicts and limitations").
+
+after_install = "bb_performance_manager.setup.install.after_install"
+after_migrate = "bb_performance_manager.setup.install.after_migrate"
+
+# Record-level access (bb_performance_manager/permissions.py)
+_P = "bb_performance_manager.permissions"
+permission_query_conditions = {
+	"Employee Mistake": f"{_P}.get_employee_mistake_conditions",
+	"Employee Meeting": f"{_P}.get_employee_meeting_conditions",
+	"Employee Worklist Entry": f"{_P}.get_worklist_entry_conditions",
+	"GK Test Allocation": f"{_P}.get_gk_allocation_conditions",
+	"Staff Referral": f"{_P}.get_staff_referral_conditions",
+}
+has_permission = {
+	"Employee Mistake": f"{_P}.has_employee_mistake_permission",
+	"Employee Meeting": f"{_P}.has_employee_meeting_permission",
+	"Employee Worklist Entry": f"{_P}.has_worklist_entry_permission",
+	"GK Test Allocation": f"{_P}.has_gk_allocation_permission",
+	"Staff Referral": f"{_P}.has_staff_referral_permission",
+}
+
+# Every job runs through services/automation.run and does nothing until
+# Performance Management Settings > "Enable scheduled automation" is switched on.
+scheduler_events = {
+	"cron": {
+		"*/15 * * * *": ["bb_performance_manager.services.automation.run"],
+	},
+}
+
+# The /performance PWA (frontend/ -> public/performance, www/performance.html)
+website_route_rules = [
+	{"from_route": "/performance/<path:app_path>", "to_route": "performance"},
+]
+after_request = ["bb_performance_manager.http.after_request"]
+
 # Includes in <head>
 # ------------------
 
@@ -246,4 +285,3 @@ app_license = "mit"
 # ------------
 # List of apps whose translatable strings should be excluded from this app's translations.
 # ignore_translatable_strings_from = []
-
