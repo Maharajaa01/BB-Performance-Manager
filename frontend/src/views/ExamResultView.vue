@@ -54,11 +54,11 @@ const OPTIONS = ["A", "B", "C", "D"] as const
 					</div>
 				</div>
 
-				<dl class="grid flex-1 grid-cols-4 gap-2 border-t border-slate-100 pt-4 text-center sm:border-l sm:border-t-0 sm:pl-6 sm:pt-0 sm:min-w-[18rem]">
-					<div class="p-2"><dt class="text-2xs font-bold uppercase tracking-wider text-slate-400">Questions</dt><dd class="figure text-lg font-black text-facade-800">{{ r.total_questions }}</dd></div>
-					<div class="p-2"><dt class="text-2xs font-bold uppercase tracking-wider text-emerald-600">Correct</dt><dd class="figure text-lg font-black text-emerald-600">{{ r.correct }}</dd></div>
-					<div class="p-2"><dt class="text-2xs font-bold uppercase tracking-wider text-rose-600">Wrong</dt><dd class="figure text-lg font-black text-rose-600">{{ r.incorrect }}</dd></div>
-					<div class="p-2"><dt class="text-2xs font-bold uppercase tracking-wider text-slate-400">Skipped</dt><dd class="figure text-lg font-black text-slate-500">{{ r.unanswered }}</dd></div>
+				<dl class="grid w-full grid-cols-4 gap-1 border-t border-slate-100 pt-4 text-center sm:w-auto sm:flex-1 sm:gap-2 sm:border-l sm:border-t-0 sm:pl-6 sm:pt-0 sm:min-w-[18rem]">
+					<div class="min-w-0 py-2 sm:p-2"><dt class="truncate text-[0.625rem] font-bold uppercase sm:text-2xs sm:tracking-wider text-slate-400">Questions</dt><dd class="figure text-lg font-black text-facade-800">{{ r.total_questions }}</dd></div>
+					<div class="min-w-0 py-2 sm:p-2"><dt class="truncate text-[0.625rem] font-bold uppercase sm:text-2xs sm:tracking-wider text-emerald-600">Correct</dt><dd class="figure text-lg font-black text-emerald-600">{{ r.correct }}</dd></div>
+					<div class="min-w-0 py-2 sm:p-2"><dt class="truncate text-[0.625rem] font-bold uppercase sm:text-2xs sm:tracking-wider text-rose-600">Wrong</dt><dd class="figure text-lg font-black text-rose-600">{{ r.incorrect }}</dd></div>
+					<div class="min-w-0 py-2 sm:p-2"><dt class="truncate text-[0.625rem] font-bold uppercase sm:text-2xs sm:tracking-wider text-slate-400">Skipped</dt><dd class="figure text-lg font-black text-slate-500">{{ r.unanswered }}</dd></div>
 				</dl>
 			</section>
 

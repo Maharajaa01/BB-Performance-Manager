@@ -7,8 +7,8 @@
   setting and a reason. Later master changes never touch recorded mistakes.
 * Acknowledgement, resolution and record-status fields change only through the service layer
   (``doc.flags.epms_service``), so a desk edit cannot skip the workflow or the audit trail.
-* A manual mistake is recorded in person with a selfie of the recorder and the staff member,
-  so it starts as Agreed. Only automatic mistakes ask the employee to respond.
+* A manual mistake is recorded in person with an audio recording of the staff member accepting
+  it, so it starts as Agreed. Only automatic mistakes ask the employee to respond.
 * Acknowledgement moves only along ``ACK_TRANSITIONS``; a dispute is closed by a resolution.
 """
 
@@ -55,7 +55,7 @@ WORKFLOW_FIELDS = (
 	"points_overridden",
 	"override_reason",
 	"proof_photo",
-	"acknowledgement_photo",
+	"acknowledgement_audio",
 )
 
 
@@ -131,7 +131,7 @@ class EmployeeMistake(Document):
 			self.points_overridden = 1
 
 		if not automatic and not self.flags.epms_service:
-			frappe.throw(_("Record mistakes from the Performance app, which takes the photos."))
+			frappe.throw(_("Record mistakes from the Performance app, which takes the photo and the acknowledgement audio."))
 		if not automatic and not self.identified_by:
 			frappe.throw(_("Choose who identified the mistake."))
 		if self.identified_by and not frappe.db.exists("Employee", {"name": self.identified_by, "status": "Active"}):
@@ -163,7 +163,7 @@ class EmployeeMistake(Document):
 				self.recorded_on, setting_int("acknowledgement_period_hours", 24, minimum=1)
 			)
 		else:
-			# recorded in person: the selfie with the staff member stands in for their agreement
+			# recorded in person: the staff member's acknowledgement audio stands in for their agreement
 			self.acknowledgement_status = Ack.AGREED
 			self.acknowledged_on = self.recorded_on
 

@@ -38,10 +38,10 @@ export const rankingYears = () => call<number[]>("ranking.years")
 
 // mistakes
 export const mistakeOptions = () => call<MistakeOptions>("mistakes.options")
-/** Records a mistake with its photo proof and acknowledgement selfie (both required), in one multipart request. */
-export const recordMistake = (args: Record<string, string>, photo: File, ackPhoto: File, onProgress?: (f: number) => void) =>
-	upload<Mistake>("mistakes.record", photo, photo.name, { ...args, ack_photo: { file: ackPhoto, name: ackPhoto.name } }, onProgress)
-/** ``kind``: "proof" (photo proof) or "acknowledgement" (selfie with the staff member). */
+/** Records a mistake with its photo proof and acknowledgement audio (both required), in one multipart request. */
+export const recordMistake = (args: Record<string, string>, photo: File, ackAudio: File, onProgress?: (f: number) => void) =>
+	upload<Mistake>("mistakes.record", photo, photo.name, { ...args, ack_audio: { file: ackAudio, name: ackAudio.name } }, onProgress)
+/** ``kind``: "proof" (photo proof) or "acknowledgement" (audio of the staff member accepting the mistake). */
 export const uploadMistakeProof = (name: string, file: Blob, fileName: string, kind: "proof" | "acknowledgement", onProgress?: (f: number) => void) =>
 	upload<Mistake>("mistakes.upload_proof", file, fileName, { name, kind }, onProgress)
 export const getMistake = (name: string) => call<Mistake>("mistakes.get", { name })

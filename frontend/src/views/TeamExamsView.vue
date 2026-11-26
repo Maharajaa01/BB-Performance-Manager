@@ -90,12 +90,13 @@ async function allocate() {
 		result.value = await allocateTest({
 			paper: f.paper,
 			employees: f.employees,
-			window_start: `${f.date} ${f.start}:00`,
-			window_end: `${f.date} ${f.end}:00`,
+			test_date: f.date,
+			start_time: f.start,
+			end_time: f.end,
 			duration_minutes: f.duration,
-			seconds_per_question: f.questionSeconds || undefined,
+			question_seconds: f.questionSeconds || 0,
 			passing_marks: f.passing,
-			randomize_questions: f.randomize ? 1 : 0,
+			randomize: f.randomize ? 1 : 0,
 		})
 		toast.success(`Allocated to ${result.value.created.length} employees.`)
 		form.value.employees = []

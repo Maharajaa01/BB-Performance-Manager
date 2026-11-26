@@ -119,9 +119,9 @@ def record(
 	identified_by: str | None = None,
 ) -> dict:
 	"""Multipart: the form fields above plus the photo proof as field "file" and the
-	acknowledgement selfie as field "ack_photo" (both required)."""
+	acknowledgement audio as field "ack_audio" (both required)."""
 	photo = _read_upload("file")
-	ack_photo = _read_upload("ack_photo")
+	ack_audio = _read_upload("ack_audio")
 	doc = mistakes.record(
 		employee,
 		mistake,
@@ -133,24 +133,25 @@ def record(
 		request_id,
 		identified_by,
 		photo,
-		ack_photo,
+		ack_audio,
 	)
 	return mistakes.serialize(doc, for_management=True)
 
 
 def _read_upload(field: str):
 	upload = frappe.request.files.get(field) if frappe.request and frappe.request.files else None
-	return (upload.filename, upload.stream.read(mistakes.PROOF_MAX_BYTES + 1)) if upload else None
+	limit = max(mistakes.PROOF_MAX_BYTES, mistakes.AUDIO_MAX_BYTES)
+	return (upload.filename, upload.stream.read(limit + 1)) if upload else None
 
 
 @frappe.whitelist(methods=["POST"])
 def upload_proof(name: str, kind: str = "proof") -> dict:
-	"""Multipart upload (field "file") of a photo for a mistake the caller manages.
-	``kind`` is "proof" (photo proof) or "acknowledgement" (selfie with the staff member)."""
+	"""Multipart upload (field "file") for a mistake the caller manages. ``kind`` is "proof"
+	(photo proof) or "acknowledgement" (audio of the staff member accepting the mistake)."""
 	upload = _read_upload("file")
 	if not upload:
-		frappe.throw(_("Choose a photo to upload."))
-	field = mistakes.ACK_PHOTO_FIELD if kind == "acknowledgement" else "proof_photo"
+		frappe.throw(_("Choose a file to upload."))
+	field = mistakes.ACK_AUDIO_FIELD if kind == "acknowledgement" else "proof_photo"
 	doc = mistakes.save_proof(name, upload[0], upload[1], field)
 	return mistakes.serialize(doc, for_management=True)
 

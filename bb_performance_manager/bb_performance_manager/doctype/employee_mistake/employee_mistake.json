@@ -34,7 +34,7 @@
   "identified_by_name",
   "col_evidence",
   "proof_photo",
-  "acknowledgement_photo",
+  "acknowledgement_audio",
   "acknowledgement_section",
   "acknowledgement_status",
   "acknowledgement_deadline",
@@ -247,10 +247,10 @@
    "read_only": 1
   },
   {
-   "description": "Selfie of the recorder with the staff member who made the mistake. Taken in the Performance app.",
-   "fieldname": "acknowledgement_photo",
-   "fieldtype": "Attach Image",
-   "label": "Acknowledgement Photo",
+   "description": "Voice recording of the staff member saying: \"I have accepted the mistake. I will not repeat the mistake again.\" Recorded in the Performance app.",
+   "fieldname": "acknowledgement_audio",
+   "fieldtype": "Attach",
+   "label": "Acknowledgement Audio",
    "read_only": 1
   },
   {
@@ -435,7 +435,7 @@
  "image_field": "employee_image",
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-11-23 12:40:14.651429",
+ "modified": "2026-11-24 10:00:00.000000",
  "modified_by": "Administrator",
  "module": "Bb Performance Manager",
  "name": "Employee Mistake",

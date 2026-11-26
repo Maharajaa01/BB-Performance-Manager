@@ -23,7 +23,7 @@ const tabs = computed(() => tabsFor(session.roles, session.isEmployee))
 const active = computed(() => activeKey(route))
 const sub = computed(() => !!route.meta.sub)
 const quickRecord = ref(false)
-const showQuickRecord = computed(() => !!session.roles?.management && route.name !== "team-mistakes" && route.name !== "login")
+const showQuickRecord = computed(() => !!session.roles?.management && !["team-mistakes", "login", "exam-take"].includes(route.name as string))
 const unread = computed(() => session.boot?.unread_notifications ?? 0)
 
 function goBack() {

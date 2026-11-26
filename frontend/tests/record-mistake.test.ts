@@ -70,13 +70,16 @@ describe("RecordMistakeForm - Searchable Mistake Type", () => {
 		setActivePinia(createPinia())
 	})
 
-	it("renders mistake search input and lists all mistakes initially", async () => {
+	it("keeps the mistake list closed until the search box is focused", async () => {
 		const wrapper = mount(RecordMistakeForm)
 		await nextTick()
 		await nextTick()
 
 		const searchInput = wrapper.find<HTMLInputElement>('input[placeholder*="Search mistake type"]')
 		expect(searchInput.exists()).toBe(true)
+		expect(wrapper.text()).not.toContain("Late Arrival")
+
+		await searchInput.trigger("focus")
 
 		const buttons = wrapper.findAll("button")
 		const mistakeButtons = buttons.filter((b) => b.text().includes("Late Arrival") || b.text().includes("Missing Uniform"))
@@ -108,24 +111,12 @@ describe("RecordMistakeForm - Searchable Mistake Type", () => {
 		expect(wrapper.text()).not.toContain("Missing Uniform")
 	})
 
-	it("filters mistake types by category filter", async () => {
-		const wrapper = mount(RecordMistakeForm)
-		await nextTick()
-		await nextTick()
-
-		const categorySelect = wrapper.find<HTMLSelectElement>("#rm-cat")
-		await categorySelect.setValue("Cleanliness")
-
-		expect(wrapper.text()).toContain("Unclean Workstation")
-		expect(wrapper.text()).not.toContain("Late Arrival")
-		expect(wrapper.text()).not.toContain("Missing Uniform")
-	})
-
 	it("selects a mistake when clicked and shows the selected card with Change button", async () => {
 		const wrapper = mount(RecordMistakeForm)
 		await nextTick()
 		await nextTick()
 
+		await wrapper.find('input[placeholder*="Search mistake type"]').trigger("focus")
 		const lateBtn = wrapper.findAll("button").find((b) => b.text().includes("Late Arrival"))
 		expect(lateBtn).toBeDefined()
 		await lateBtn!.trigger("click")

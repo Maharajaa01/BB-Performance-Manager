@@ -105,7 +105,7 @@ export interface Mistake {
 	identified_by: string | null
 	identified_by_name: string | null
 	proof_photo: string | null
-	acknowledgement_photo: string | null
+	acknowledgement_audio: string | null
 	recorded_by: string
 	recorded_by_name?: string
 	recorded_on: string

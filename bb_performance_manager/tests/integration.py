@@ -173,7 +173,7 @@ DEFAULT_SPOTTER = None
 
 
 def record_as(user, employee, mistake, awaiting_response=True, **kw):
-	"""Record a manual mistake. A manual mistake starts Agreed (the selfie stands in for the
+	"""Record a manual mistake. A manual mistake starts Agreed (the acknowledgement audio stands in for the
 	employee's agreement); with ``awaiting_response`` (the default) it is put back to Pending, as
 	an automatic mistake starts, so the respond / dispute / auto-acknowledge checks can use it."""
 	from bb_performance_manager.services import mistakes
@@ -181,7 +181,7 @@ def record_as(user, employee, mistake, awaiting_response=True, **kw):
 
 	kw.setdefault("identified_by", DEFAULT_SPOTTER)
 	kw.setdefault("photo", ("proof.png", PNG))
-	kw.setdefault("ack_photo", ("selfie.png", PNG))
+	kw.setdefault("ack_audio", ("ack.webm", AUDIO))
 	with as_user(user):
 		doc = mistakes.record(employee, mistake, **kw)
 	if awaiting_response and doc.acknowledgement_status == Ack.AGREED:
@@ -247,7 +247,7 @@ def test_deadline_rule(w):
 def test_default_points_and_snapshot(w):
 	doc = record_as(w.mgr.user, w.staff1.employee, w.late, awaiting_response=False, description="Late by 20 minutes")
 	check(doc.points == 1 and doc.default_points == 1 and not doc.points_overridden, "default points 1")
-	check(doc.acknowledgement_status == Ack.AGREED, "a manual mistake starts Agreed (selfie)")
+	check(doc.acknowledgement_status == Ack.AGREED, "a manual mistake starts Agreed (audio)")
 	check(doc.acknowledged_on and not doc.acknowledgement_deadline, "agreed at recording, no deadline")
 	from bb_performance_manager.services import mistakes
 
@@ -307,15 +307,18 @@ def test_record_requires_identifier_and_photo(w):
 	)
 	expect_error(record_as, w.mgr.user, w.staff1.employee, w.late, photo=None, contains="photo")
 	expect_error(record_as, w.mgr.user, w.staff1.employee, w.late, photo=("proof.gif", PNG), contains="JPG")
-	expect_error(record_as, w.mgr.user, w.staff1.employee, w.late, ack_photo=None, contains="selfie")
+	expect_error(record_as, w.mgr.user, w.staff1.employee, w.late, ack_audio=None, contains="audio")
+	expect_error(
+		record_as, w.mgr.user, w.staff1.employee, w.late, ack_audio=("ack.png", PNG), contains="audio recording"
+	)
 	check(frappe.db.count(EMPLOYEE_MISTAKE, {"employee": w.staff1.employee}) == before, "a rejected recording was saved")
 
 	doc = record_as(w.mgr.user, w.staff1.employee, w.late)
 	check(doc.identified_by == w.spotter.employee, "identified_by not saved")
 	check(doc.proof_photo and doc.proof_photo.startswith("/private/files/"), "photo proof not attached")
 	check(
-		doc.acknowledgement_photo and doc.acknowledgement_photo.startswith("/private/files/"),
-		"acknowledgement photo not attached",
+		doc.acknowledgement_audio and doc.acknowledgement_audio.startswith("/private/files/"),
+		"acknowledgement audio not attached",
 	)
 
 	# the desk cannot bypass the app (no photo, no identifier)
@@ -368,7 +371,7 @@ def test_record_flow_end_to_end(w):
 	"""The whole manual-mistake flow as the app drives it over HTTP."""
 	from bb_performance_manager.services import periods, ranking
 
-	staff, proof, selfie = w.staff2, _image("red"), _image("blue")
+	staff, proof, ack = w.staff2, _image("red"), AUDIO
 	period = periods.period_for(periods.MONTHLY, today())
 	points_before = ranking.mistake_totals(period, [staff.employee]).get(staff.employee, (0.0, 0))[0]
 	pending_before = frappe.db.count(
@@ -390,9 +393,9 @@ def test_record_flow_end_to_end(w):
 	}
 	# 2. anything missing is refused over HTTP and nothing is saved
 	for missing, files, words in (
-		("identified_by", {"file": ("p.jpg", proof), "ack_photo": ("s.jpg", selfie)}, "identified"),
-		(None, {"ack_photo": ("s.jpg", selfie)}, "photo"),
-		(None, {"file": ("p.jpg", proof)}, "selfie"),
+		("identified_by", {"file": ("p.jpg", proof), "ack_audio": ("a.webm", ack)}, "identified"),
+		(None, {"ack_audio": ("a.webm", ack)}, "photo"),
+		(None, {"file": ("p.jpg", proof)}, "audio"),
 	):
 		args = {k: v for k, v in fields.items() if k != missing}
 		expect_error(http_call, w.mgr.user, "POST", "mistakes.record", args, files, contains=words)
@@ -400,30 +403,30 @@ def test_record_flow_end_to_end(w):
 	check(frappe.db.count(EMPLOYEE_MISTAKE, {"employee": staff.employee}) == count_before, "refusals saved nothing")
 	expect_error(  # staff cannot record
 		http_call, w.staff1.user, "POST", "mistakes.record", fields,
-		{"file": ("p.jpg", proof), "ack_photo": ("s.jpg", selfie)}, exc=frappe.PermissionError,
+		{"file": ("p.jpg", proof), "ack_audio": ("a.webm", ack)}, exc=frappe.PermissionError,
 	)
 
-	# 3. the manager records it with both photos in one request
+	# 3. the manager records it with the photo and the audio in one request
 	m = http_call(
 		w.mgr.user, "POST", "mistakes.record", {**fields, "request_id": "e2e-flow-0001"},
-		{"file": ("proof.jpg", proof), "ack_photo": ("selfie.jpg", selfie)},
+		{"file": ("proof.jpg", proof), "ack_audio": ("ack.webm", ack)},
 	)
 	check(m.acknowledgement_status == Ack.AGREED, "recorded as Agreed")
 	check(m.acknowledged_on and not m.acknowledgement_deadline, "acknowledged at recording, no deadline")
 	check(str(m.mistake_time).startswith("10:15"), "time saved")
 	check(m.identified_by == w.spotter.employee, "identified by saved")
-	check(m.proof_photo and m.acknowledgement_photo, "both photos saved")
-	check(m.proof_photo != m.acknowledgement_photo, "two separate files")
-	for url in (m.proof_photo, m.acknowledgement_photo):
-		check(url.startswith("/private/files/"), "photos are private")
+	check(m.proof_photo and m.acknowledgement_audio, "photo and audio saved")
+	check(m.proof_photo != m.acknowledgement_audio, "two separate files")
+	for url in (m.proof_photo, m.acknowledgement_audio):
+		check(url.startswith("/private/files/"), "files are private")
 		f = frappe.get_doc("File", {"file_url": url, "attached_to_name": m.name})
 		check(f.attached_to_doctype == EMPLOYEE_MISTAKE, "file attached to the mistake")
-		check(frappe.has_permission("File", "read", doc=f, user=staff.user), "employee can open the photo")
-		check(frappe.has_permission("File", "read", doc=f, user=w.mgr.user), "manager can open the photo")
+		check(frappe.has_permission("File", "read", doc=f, user=staff.user), "employee can open the file")
+		check(frappe.has_permission("File", "read", doc=f, user=w.mgr.user), "manager can open the file")
 		check(not frappe.has_permission("File", "read", doc=f, user=w.staff1.user), "colleague cannot")
 	again = http_call(
 		w.mgr.user, "POST", "mistakes.record", {**fields, "request_id": "e2e-flow-0001"},
-		{"file": ("proof.jpg", proof), "ack_photo": ("selfie.jpg", selfie)},
+		{"file": ("proof.jpg", proof), "ack_audio": ("ack.webm", ack)},
 	)
 	check(again.name == m.name, "a retried submission returns the same mistake")
 
@@ -436,10 +439,10 @@ def test_record_flow_end_to_end(w):
 	check(len(log) == 1, "employee notified once")
 	check("agree" not in (log[0].subject or "").lower(), f"no request to respond: {log[0].subject}")
 
-	# 5. the employee sees it (with both photos) but cannot agree or dispute
+	# 5. the employee sees it (with the photo and the audio) but cannot agree or dispute
 	view = http_call(staff.user, "GET", "mistakes.get", {"name": m.name})
-	check(not view.can_respond and not view.can_add_proof, "employee cannot respond or change photos")
-	check(view.acknowledgement_photo == m.acknowledgement_photo and view.proof_photo, "employee sees both photos")
+	check(not view.can_respond and not view.can_add_proof, "employee cannot respond or change the files")
+	check(view.acknowledgement_audio == m.acknowledgement_audio and view.proof_photo, "employee sees photo and audio")
 	expect_error(http_call, staff.user, "POST", "mistakes.dispute", {"name": m.name, "reason": "No"}, contains="in person")
 	expect_error(http_call, staff.user, "POST", "mistakes.acknowledge", {"name": m.name}, contains="in person")
 	mine = http_call(staff.user, "GET", "mistakes.mine")
@@ -453,19 +456,23 @@ def test_record_flow_end_to_end(w):
 		{"file": ("x.jpg", proof)}, exc=frappe.PermissionError,
 	)
 
-	# 6. the manager can retake either photo from the detail page
+	# 6. the manager can retake the photo or re-record the audio from the detail page
 	mview = http_call(w.mgr.user, "GET", "mistakes.get", {"name": m.name})
-	check(mview.can_add_proof and not mview.can_resolve, "manager may retake photos, nothing to resolve")
+	check(mview.can_add_proof and not mview.can_resolve, "manager may retake, nothing to resolve")
 	retaken = http_call(
 		w.mgr.user, "POST", "mistakes.upload_proof", {"name": m.name, "kind": "acknowledgement"},
-		{"file": ("selfie2.jpg", _image("green"))},
+		{"file": ("ack2.m4a", AUDIO + b"2")},
 	)
-	check(retaken.acknowledgement_photo != m.acknowledgement_photo, "selfie replaced")
-	check(retaken.proof_photo == m.proof_photo, "proof untouched by a selfie retake")
+	check(retaken.acknowledgement_audio != m.acknowledgement_audio, "audio replaced")
+	check(retaken.proof_photo == m.proof_photo, "proof untouched by an audio re-record")
 	retaken = http_call(
 		w.mgr.user, "POST", "mistakes.upload_proof", {"name": m.name}, {"file": ("proof2.jpg", _image("yellow"))}
 	)
 	check(retaken.proof_photo != m.proof_photo, "proof replaced")
+	expect_error(
+		http_call, w.mgr.user, "POST", "mistakes.upload_proof", {"name": m.name, "kind": "acknowledgement"},
+		{"file": ("x.jpg", proof)}, contains="audio recording",
+	)
 	expect_error(
 		http_call, w.mgr.user, "POST", "mistakes.upload_proof", {"name": m.name}, {"file": ("x.gif", proof)},
 		contains="JPG",
@@ -1183,6 +1190,8 @@ PNG = (
 	b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x06\x00\x00\x00\x1f\x15\xc4\x89"
 	b"\x00\x00\x00\rIDATx\x9cc\xf8\xff\xff?\x00\x05\xfe\x02\xfe\xa7\x35\x81\x84\x00\x00\x00\x00IEND\xaeB`\x82"
 )
+# a stand-in acknowledgement recording (the server checks the extension and size, not the codec)
+AUDIO = b"\x1aE\xdf\xa3" + b"\x00" * 64
 
 
 def _designation(w, key):

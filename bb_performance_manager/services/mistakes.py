@@ -33,8 +33,12 @@ REQUEST_ID_RE = re.compile(r"^[A-Za-z0-9_-]{8,64}$")
 TEXT_MAX = 1000
 PROOF_EXTENSIONS = {"jpg", "jpeg", "png", "webp"}
 PROOF_MAX_BYTES = 5 * 1024 * 1024
-ACK_PHOTO_FIELD = "acknowledgement_photo"
-PHOTO_FIELDS = {"proof_photo": "proof", ACK_PHOTO_FIELD: "selfie"}  # field -> file name suffix
+ACK_AUDIO_FIELD = "acknowledgement_audio"
+# what the staff member says in the acknowledgement recording (shown in the app while recording)
+ACK_STATEMENT = "I have accepted the mistake. I will not repeat the mistake again."
+AUDIO_EXTENSIONS = {"webm", "ogg", "oga", "opus", "m4a", "mp4", "aac", "mp3", "wav"}
+AUDIO_MAX_BYTES = 5 * 1024 * 1024
+PROOF_FIELDS = {"proof_photo": "proof", ACK_AUDIO_FIELD: "ack-audio"}  # field -> file name suffix
 
 
 # ---------------------------------------------------------------------------- pure rules
@@ -98,13 +102,13 @@ def record(
 	request_id: str | None = None,
 	identified_by: str | None = None,
 	photo: tuple[str, bytes] | None = None,
-	ack_photo: tuple[str, bytes] | None = None,
+	ack_audio: tuple[str, bytes] | None = None,
 ):
 	"""Record a manual mistake as the current user (management only, never on oneself).
 
-	``identified_by``, the photo proof and the acknowledgement selfie (each ``(filename, content)``)
-	are required; the photos are attached in the same transaction, so a mistake is never saved
-	without them."""
+	``identified_by``, the photo proof and the acknowledgement audio (each ``(filename, content)``)
+	are required; both files are attached in the same transaction, so a mistake is never saved
+	without them. In the audio the staff member says ``ACK_STATEMENT``."""
 	ctx = permissions.require_can_manage(employee)
 
 	if request_id:
@@ -128,9 +132,9 @@ def record(
 	if not photo:
 		frappe.throw(_("Take a photo as proof of the mistake."))
 	proof_ext = _check_proof(*photo)
-	if not ack_photo:
-		frappe.throw(_("Take a selfie with the staff member who made the mistake."))
-	ack_ext = _check_proof(*ack_photo)
+	if not ack_audio:
+		frappe.throw(_("Record the staff member's acknowledgement audio."))
+	ack_ext = _check_audio(*ack_audio)
 
 	master = frappe.db.get_value(MISTAKE_MASTER, mistake, ["name", "is_active", "source_type"], as_dict=True)
 	if not master:
@@ -180,11 +184,11 @@ def record(
 		doc.override_reason = clean_text(override_reason, _("Reason for changing the points"))
 	doc.flags.epms_service = True
 	doc.insert()
-	# re-read the stored values (e.g. "10:15" is stored as 10:15:00) so attaching the photos does
+	# re-read the stored values (e.g. "10:15" is stored as 10:15:00) so attaching the files does
 	# not look like a change to set-once fields such as the time
 	doc.reload()
 	_attach_proof(doc, proof_ext, photo[1])
-	_attach_proof(doc, ack_ext, ack_photo[1], ACK_PHOTO_FIELD)
+	_attach_proof(doc, ack_ext, ack_audio[1], ACK_AUDIO_FIELD)
 	return doc
 
 
@@ -200,14 +204,26 @@ def _check_proof(filename: str, content: bytes) -> str:
 	return ext
 
 
+def _check_audio(filename: str, content: bytes) -> str:
+	"""Validate an acknowledgement audio upload and return its extension."""
+	ext = os.path.splitext(filename or "")[1].lower().lstrip(".")
+	if ext not in AUDIO_EXTENSIONS:
+		frappe.throw(_("Attach an audio recording (WebM, OGG, M4A, MP3 or WAV)."))
+	if not content:
+		frappe.throw(_("The recording is empty."))
+	if len(content) > AUDIO_MAX_BYTES:
+		frappe.throw(_("The recording is larger than 5 MB."))
+	return ext
+
+
 def _attach_proof(doc, ext: str, content: bytes, field: str = "proof_photo"):
-	"""Save the photo as a private File on the mistake and point ``field`` at it."""
+	"""Save the file as a private File on the mistake and point ``field`` at it."""
 	from bb_performance_manager.services import worklists
 
 	f = frappe.get_doc(
 		{
 			"doctype": "File",
-			"file_name": f"{doc.name}-{PHOTO_FIELDS[field]}.{ext}",
+			"file_name": f"{doc.name}-{PROOF_FIELDS[field]}.{ext}",
 			"attached_to_doctype": EMPLOYEE_MISTAKE,
 			"attached_to_name": doc.name,
 			"attached_to_field": field,
@@ -232,16 +248,17 @@ def _attach_proof(doc, ext: str, content: bytes, field: str = "proof_photo"):
 
 
 def save_proof(name: str, filename: str, content: bytes, field: str = "proof_photo") -> dict:
-	"""Attach a photo proof to an active mistake (replacing any earlier one). Only someone who
-	manages the employee may do this; the file is private, so only people who can see the
-	mistake can open it."""
+	"""Attach the photo proof or the acknowledgement audio to an active mistake (replacing any
+	earlier one). Only someone who manages the employee may do this; the file is private, so only
+	people who can see the mistake can open it."""
 	doc = frappe.get_doc(EMPLOYEE_MISTAKE, name)
 	permissions.require_can_manage(doc.employee)
 	if doc.record_status != RecordStatus.ACTIVE:
 		frappe.throw(_("A cancelled mistake cannot be changed."))
-	if field not in PHOTO_FIELDS:
-		frappe.throw(_("Unknown photo."))
-	_attach_proof(doc, _check_proof(filename, content), content, field)
+	if field not in PROOF_FIELDS:
+		frappe.throw(_("Unknown attachment."))
+	check = _check_audio if field == ACK_AUDIO_FIELD else _check_proof
+	_attach_proof(doc, check(filename, content), content, field)
 	return doc
 
 
@@ -324,7 +341,7 @@ def _own_pending(name: str):
 		frappe.throw(_("This mistake was cancelled, so there is nothing to respond to."))
 	if doc.acknowledgement_status != Ack.PENDING:
 		if doc.source_type == Source.MANUAL and doc.acknowledged_on and doc.acknowledged_on == doc.recorded_on:
-			frappe.throw(_("This mistake was acknowledged in person, with a selfie, when it was recorded."))
+			frappe.throw(_("This mistake was acknowledged in person, with an audio recording, when it was recorded."))
 		frappe.throw(_("You already responded: {0}.").format(_(doc.acknowledgement_status)))
 	if doc.acknowledgement_deadline and now_datetime() >= get_datetime(doc.acknowledgement_deadline):
 		# the scheduled job marks it Auto-Acknowledged; a late answer is refused, never half-applied
@@ -489,7 +506,7 @@ EMPLOYEE_VIEW_FIELDS = (
 	"identified_by",
 	"identified_by_name",
 	"proof_photo",
-	"acknowledgement_photo",
+	"acknowledgement_audio",
 	"recorded_by",
 	"recorded_on",
 	"acknowledgement_status",
