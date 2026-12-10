@@ -11,7 +11,7 @@ import PersonPhoto from "@/components/ui/PersonPhoto.vue"
 import SheetDialog from "@/components/ui/SheetDialog.vue"
 import SkeletonBlock from "@/components/ui/SkeletonBlock.vue"
 import StatusPill from "@/components/ui/StatusPill.vue"
-import { ACK_STATEMENT, audioProblem } from "@/lib/acknowledgement"
+import { ACK_MAX_SECONDS, ACK_STATEMENT, audioProblem, EXPLANATION_MAX_SECONDS } from "@/lib/acknowledgement"
 import { date, dateTime, deadline, points as fmtPoints, time } from "@/lib/format"
 import { useLoad } from "@/lib/useLoad"
 import { useSession } from "@/stores/session"
@@ -57,8 +57,9 @@ const resolve = () =>
 		() => resolveMistake(props.name, resolution.value, reason.value, resolution.value === "Points Reduced" ? (newPoints.value ?? undefined) : undefined),
 		"Dispute resolved.",
 	)
-type ProofKind = "proof" | "acknowledgement"
+type ProofKind = "proof" | "explanation" | "acknowledgement"
 const showProof = computed(() => !!(m.value && (m.value.proof_photo || m.value.can_add_proof)))
+const showExplanation = computed(() => !!(m.value && (m.value.explanation_audio || (m.value.can_add_proof && m.value.source_type === "Manual"))))
 const showAudio = computed(() => !!(m.value && (m.value.acknowledgement_audio || (m.value.can_add_proof && m.value.source_type === "Manual"))))
 const captureFor = ref<ProofKind | "">("")
 const uploadingKind = ref<ProofKind | "">("")
@@ -76,7 +77,7 @@ async function addProof(kind: ProofKind, f: File) {
 	uploading.value = 0
 	try {
 		await uploadMistakeProof(props.name, f, f.name, kind, (p) => (uploading.value = p)).promise
-		toast.success(kind === "proof" ? "Photo proof saved." : "Acknowledgement audio saved.")
+		toast.success(kind === "proof" ? "Photo proof saved." : kind === "explanation" ? "Mistake explanation audio saved." : "Acknowledgement audio saved.")
 		await load()
 	} catch (err) {
 		toast.error(err)
@@ -147,13 +148,26 @@ const cancel = () => run(() => cancelMistake(props.name, reason.value), "Mistake
 					</button>
 				</template>
 			</div>
+			<div v-if="showExplanation" class="p-5">
+				<p class="text-xs font-bold uppercase tracking-wider text-slate-400">Mistake Explanation Audio</p>
+				<audio v-if="m.explanation_audio" :src="m.explanation_audio" controls preload="metadata" class="mt-2 h-10 w-full max-w-md" />
+				<p v-else class="mt-1.5 text-xs text-slate-400">No audio attached.</p>
+				<template v-if="m.can_add_proof">
+					<AudioRecorder v-if="captureFor === 'explanation'" :max-seconds="EXPLANATION_MAX_SECONDS" class="mt-3 max-w-md" @captured="(f) => addProof('explanation', f)" @cancel="captureFor = ''" />
+					<button v-else type="button" class="mt-3 flex w-fit items-center gap-2 rounded-xl bg-indigo-50 px-3.5 py-2 text-xs font-bold text-action-600 ring-1 ring-indigo-200 transition-colors hover:bg-indigo-100 disabled:cursor-not-allowed disabled:opacity-60" :disabled="uploading !== null" @click="captureFor = 'explanation'">
+						<Mic class="h-4 w-4" />
+						<template v-if="uploadingKind === 'explanation' && uploading !== null">Uploading… {{ Math.round(uploading * 100) }}%</template>
+						<template v-else>{{ m.explanation_audio ? "Record again" : "Record audio" }}</template>
+					</button>
+				</template>
+			</div>
 			<div v-if="showAudio" class="p-5">
 				<p class="text-xs font-bold uppercase tracking-wider text-slate-400">Acknowledgement Audio</p>
 				<p class="mt-0.5 text-xs text-slate-500">The staff member saying: “{{ ACK_STATEMENT }}”</p>
 				<audio v-if="m.acknowledgement_audio" :src="m.acknowledgement_audio" controls preload="metadata" class="mt-2 h-10 w-full max-w-md" />
 				<p v-else class="mt-1.5 text-xs text-slate-400">No audio attached.</p>
 				<template v-if="m.can_add_proof">
-					<AudioRecorder v-if="captureFor === 'acknowledgement'" class="mt-3 max-w-md" @captured="(f) => addProof('acknowledgement', f)" @cancel="captureFor = ''" />
+					<AudioRecorder v-if="captureFor === 'acknowledgement'" :max-seconds="ACK_MAX_SECONDS" class="mt-3 max-w-md" @captured="(f) => addProof('acknowledgement', f)" @cancel="captureFor = ''" />
 					<button v-else type="button" class="mt-3 flex w-fit items-center gap-2 rounded-xl bg-indigo-50 px-3.5 py-2 text-xs font-bold text-action-600 ring-1 ring-indigo-200 transition-colors hover:bg-indigo-100 disabled:cursor-not-allowed disabled:opacity-60" :disabled="uploading !== null" @click="captureFor = 'acknowledgement'">
 						<Mic class="h-4 w-4" />
 						<template v-if="uploadingKind === 'acknowledgement' && uploading !== null">Uploading… {{ Math.round(uploading * 100) }}%</template>

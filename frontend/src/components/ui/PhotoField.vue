@@ -5,7 +5,7 @@ import { onBeforeUnmount, ref, watch } from "vue"
 import CameraCapture from "@/components/ui/CameraCapture.vue"
 import { useToast } from "@/stores/toast"
 
-/** A required photo taken with the camera, held locally (v-model) until the form is saved. */
+/** A photo taken with the camera, held locally (v-model) until the form is saved. */
 const props = withDefaults(defineProps<{ label: string; hint?: string; facing?: "environment" | "user"; maxBytes?: number }>(), {
 	hint: "",
 	facing: "environment",

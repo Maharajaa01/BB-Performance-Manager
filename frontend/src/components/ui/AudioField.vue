@@ -7,7 +7,8 @@ import { audioProblem } from "@/lib/acknowledgement"
 import { useToast } from "@/stores/toast"
 
 /** A required voice recording, held locally (v-model) until the form is saved. */
-defineProps<{ label: string; hint?: string }>()
+const props = withDefaults(defineProps<{ label: string; hint?: string; maxSeconds?: number }>(), { maxSeconds: 60 })
+const limit = props.maxSeconds % 60 ? `${props.maxSeconds} seconds` : `${props.maxSeconds / 60} minute${props.maxSeconds === 60 ? "" : "s"}`
 const audio = defineModel<File | null>({ default: null })
 const toast = useToast()
 const recorderOpen = ref(false)
@@ -41,12 +42,12 @@ function onCaptured(f: File) {
 				<X class="h-4 w-4" />
 			</button>
 		</div>
-		<AudioRecorder v-else-if="recorderOpen" @captured="onCaptured" @cancel="recorderOpen = false" />
+		<AudioRecorder v-else-if="recorderOpen" :max-seconds="maxSeconds" @captured="onCaptured" @cancel="recorderOpen = false" />
 		<template v-else>
 			<button type="button" class="inline-flex items-center gap-2 rounded-xl bg-white px-3.5 py-2.5 text-sm font-semibold text-facade-700 ring-1 ring-inset ring-slate-200 transition-colors hover:bg-slate-50" @click="recorderOpen = true">
 				<Mic class="h-4 w-4" /> Record audio
 			</button>
-			<p class="mt-1 text-2xs text-facade-500">Up to 5 MB. The employee will hear it.</p>
+			<p class="mt-1 text-2xs text-facade-500">Up to {{ limit }}. Posting Staff Will Hear It.</p>
 		</template>
 	</div>
 </template>

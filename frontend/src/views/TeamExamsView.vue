@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { Plus, Search } from "lucide-vue-next"
-import { computed, ref, watch } from "vue"
+import { Plus, RotateCcw, Search } from "lucide-vue-next"
+import { computed, onBeforeUnmount, ref, watch } from "vue"
 
 import { allocateTest, allocations, mistakeOptions, papers } from "@/api/epms"
 import type { ExamListRow, MistakeOptions } from "@/api/types"
+import RetestDialog from "@/components/exams/RetestDialog.vue"
 import AppButton from "@/components/ui/AppButton.vue"
 import EmptyState from "@/components/ui/EmptyState.vue"
 import ErrorState from "@/components/ui/ErrorState.vue"
@@ -17,6 +18,7 @@ import { useToast } from "@/stores/toast"
 const toast = useToast()
 
 // ---------------------------------------------------------------- list
+const RETEST_DUE = "Retest Due"
 const status = ref("")
 const rows = ref<ExamListRow[]>([])
 const total = ref(0)
@@ -26,7 +28,12 @@ async function load(append = false) {
 	loading.value = true
 	error.value = ""
 	try {
-		const res = await allocations({ status: status.value || undefined, start: append ? rows.value.length : 0 })
+		const due = status.value === RETEST_DUE
+		const res = await allocations({
+			status: due ? undefined : status.value || undefined,
+			retest_due: due ? 1 : undefined,
+			start: append ? rows.value.length : 0,
+		})
 		rows.value = append ? [...rows.value, ...res.rows] : res.rows
 		total.value = res.total
 	} catch (e) {
@@ -36,6 +43,9 @@ async function load(append = false) {
 	}
 }
 watch(status, () => load(), { immediate: true })
+
+// ---------------------------------------------------------------- retest
+const retestFor = ref<ExamListRow | null>(null)
 
 // ---------------------------------------------------------------- allocate
 const open = ref(false)
@@ -56,8 +66,21 @@ const form = ref({
 	questionSeconds: 0,
 	passing: 0,
 	randomize: true,
+	open24h: false,
 })
 const paper = computed(() => paperList.value.find((p) => p.name === form.value.paper))
+
+// 24-hour preview: opens now, closes 24 hours later. Ticks each minute so it stays right while the dialog is open.
+const now = ref(new Date())
+const clock = setInterval(() => (now.value = new Date()), 30_000)
+onBeforeUnmount(() => clearInterval(clock))
+const stamp = (t: Date) =>
+	`${t.getFullYear()}-${pad(t.getMonth() + 1)}-${pad(t.getDate())} ${pad(t.getHours())}:${pad(t.getMinutes())}:00`
+const preview24 = computed(() => {
+	const s = new Date(now.value)
+	s.setSeconds(0, 0)
+	return { start: stamp(s), end: stamp(new Date(s.getTime() + 24 * 3600 * 1000)) }
+})
 watch(paper, (p) => {
 	if (p?.default_duration_minutes) form.value.duration = p.default_duration_minutes
 })
@@ -81,7 +104,9 @@ function toggleAll() {
 	const all = s.every((id) => form.value.employees.includes(id))
 	form.value.employees = all ? form.value.employees.filter((id) => !s.includes(id)) : Array.from(new Set([...form.value.employees, ...s]))
 }
-const ready = computed(() => form.value.paper && form.value.employees.length && form.value.date && form.value.start && form.value.end)
+const ready = computed(
+	() => form.value.paper && form.value.employees.length && (form.value.open24h || (form.value.date && form.value.start && form.value.end)),
+)
 async function allocate() {
 	if (!ready.value) return
 	busy.value = true
@@ -97,6 +122,7 @@ async function allocate() {
 			question_seconds: f.questionSeconds || 0,
 			passing_marks: f.passing,
 			randomize: f.randomize ? 1 : 0,
+			open_24_hours: f.open24h ? 1 : 0,
 		})
 		toast.success(`Allocated to ${result.value.created.length} employees.`)
 		form.value.employees = []
@@ -128,6 +154,7 @@ async function allocate() {
 				<option>Submitted</option>
 				<option>Missed</option>
 				<option>Cancelled</option>
+				<option :value="RETEST_DUE">Retest due</option>
 			</select>
 		</label>
 
@@ -138,28 +165,39 @@ async function allocate() {
 		</div>
 		<template v-else>
 			<ul class="panel divide-y divide-slate-100 overflow-hidden shadow-sm">
-				<li v-for="t in rows" :key="t.name">
-					<RouterLink :to="t.status === 'Submitted' ? `/exams/${t.name}` : ''" class="group flex items-center gap-3.5 p-4 transition-colors" :class="t.status === 'Submitted' ? 'hover:bg-slate-50' : 'cursor-default'">
+				<li v-for="t in rows" :key="t.name" class="flex items-center">
+					<RouterLink :to="t.status === 'Submitted' ? `/exams/${t.name}` : ''" class="group flex min-w-0 flex-1 items-center gap-3.5 p-4 transition-colors" :class="t.status === 'Submitted' ? 'hover:bg-slate-50' : 'cursor-default'">
 						<span class="min-w-0 flex-1">
 							<span class="block truncate text-sm font-bold text-facade-800" :class="t.status === 'Submitted' ? 'group-hover:text-action-600 transition-colors' : ''">
 								{{ t.employee_name }}: {{ t.paper }}
 							</span>
-							<span class="block truncate text-2xs text-facade-500">{{ dateTime(t.window_start) }} to {{ dateTime(t.window_end) }}</span>
+							<span class="block truncate text-2xs text-facade-500">
+								<span v-if="t.attempt_no > 1" class="font-bold text-amber-700">Retest {{ t.attempt_no - 1 }} • </span>{{ dateTime(t.window_start) }} to {{ dateTime(t.window_end) }}
+							</span>
 						</span>
 						<span v-if="t.status === 'Submitted'" class="text-xs font-bold text-facade-700">
 							<span class="figure text-sm text-action-600">{{ fmtPoints(t.marks_obtained) }}</span>/{{ fmtPoints(t.total_marks) }}
 						</span>
 						<StatusPill :status="t.status === 'Submitted' ? t.result : t.status" />
 					</RouterLink>
+					<div v-if="t.retest_due" class="pr-4">
+						<AppButton size="sm" variant="secondary" @click="retestFor = t"><RotateCcw class="h-3.5 w-3.5" /> Retest</AppButton>
+					</div>
 				</li>
 			</ul>
 			<div v-if="rows.length < total" class="text-center pt-2"><AppButton variant="ghost" size="sm" :loading="loading" @click="load(true)">Show more</AppButton></div>
 		</template>
 
+		<RetestDialog :open="!!retestFor" :test="retestFor" @close="retestFor = null" @scheduled="load()" />
+
 		<!-- Allocate Dialog -->
 		<SheetDialog :open="open" title="Allocate GK Test to Staff" @close="open = false">
 			<div v-if="result" class="mb-5 rounded-xl bg-slate-50 p-4 text-xs font-medium text-facade-700 ring-1 ring-slate-200">
 				<p class="font-bold text-facade-800">{{ result.created.length }} allocated successfully, {{ result.skipped.length }} skipped.</p>
+				<p v-if="result.created.length" class="mt-2 rounded-lg bg-white px-3 py-2 ring-1 ring-slate-200">
+					Tell your staff: the test is open from <strong class="text-facade-800">{{ dateTime(result.window_start) }}</strong>
+					and closes at <strong class="text-facade-800">{{ dateTime(result.window_end) }}</strong>.
+				</p>
 				<ul v-if="result.skipped.length" class="mt-2 space-y-1 text-slate-500">
 					<li v-for="s in result.skipped" :key="s.employee">{{ result.names[s.employee] || s.employee }}: {{ s.reason }}</li>
 				</ul>
@@ -193,7 +231,15 @@ async function allocate() {
 						</li>
 					</ul>
 				</div>
-				<div class="grid grid-cols-3 gap-3">
+				<label class="flex items-center gap-2 text-xs font-semibold text-facade-700 cursor-pointer">
+					<input v-model="form.open24h" type="checkbox" class="h-4 w-4 rounded accent-action-500" /> Open for 24 hours from allocation
+				</label>
+				<div v-if="form.open24h" class="-mt-2 rounded-xl bg-slate-50 px-3.5 py-2.5 text-xs text-facade-700 ring-1 ring-slate-200">
+					<p>Opens: <strong class="text-facade-800">{{ dateTime(preview24.start) }}</strong> (as soon as you allocate)</p>
+					<p class="mt-0.5">Closes: <strong class="text-facade-800">{{ dateTime(preview24.end) }}</strong></p>
+					<p class="mt-1 text-2xs text-facade-500">Let your staff know this window. The exact times are confirmed after you allocate.</p>
+				</div>
+				<div v-else class="grid grid-cols-3 gap-3">
 					<div class="col-span-3 sm:col-span-1"><label class="label" for="al-d">Date</label><input id="al-d" v-model="form.date" type="date" class="field text-xs" /></div>
 					<div><label class="label" for="al-s">Opens At</label><input id="al-s" v-model="form.start" type="time" class="field text-xs" /></div>
 					<div><label class="label" for="al-e">Closes At</label><input id="al-e" v-model="form.end" type="time" class="field text-xs" /></div>

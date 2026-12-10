@@ -34,6 +34,7 @@
   "identified_by_name",
   "col_evidence",
   "proof_photo",
+  "explanation_audio",
   "acknowledgement_audio",
   "acknowledgement_section",
   "acknowledgement_status",
@@ -71,6 +72,7 @@
   {
    "fieldname": "employee",
    "fieldtype": "Link",
+   "ignore_user_permissions": 1,
    "in_list_view": 1,
    "in_standard_filter": 1,
    "label": "Employee",
@@ -224,6 +226,7 @@
    "description": "The employee who spotted the mistake. Can be anyone in the academy.",
    "fieldname": "identified_by",
    "fieldtype": "Link",
+   "ignore_user_permissions": 1,
    "label": "Identified by",
    "options": "Employee",
    "set_only_once": 1
@@ -243,7 +246,14 @@
    "description": "Added from the Performance app by the recorder or the employee's management.",
    "fieldname": "proof_photo",
    "fieldtype": "Attach Image",
-   "label": "Photo proof",
+   "label": "Photo Proof (optional)",
+   "read_only": 1
+  },
+  {
+   "description": "Voice recording explaining the mistake. Recorded in the Performance app.",
+   "fieldname": "explanation_audio",
+   "fieldtype": "Attach",
+   "label": "Mistake Explanation Audio",
    "read_only": 1
   },
   {
@@ -435,7 +445,7 @@
  "image_field": "employee_image",
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-11-24 10:00:00.000000",
+ "modified": "2026-12-01 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Bb Performance Manager",
  "name": "Employee Mistake",

@@ -65,6 +65,7 @@
   "exam_section",
   "default_test_minutes",
   "default_question_seconds",
+  "gk_wrong_answer_points",
   "col_exam",
   "result_visibility",
   "show_answer_review"
@@ -437,6 +438,14 @@
    "non_negative": 1
   },
   {
+   "default": "1",
+   "description": "Added to an employee's Team Performance penalty points for each answer chosen wrong in a GK test (skipped questions add none). Retests add none. 0: GK tests do not change rankings. A change applies to tests submitted afterwards.",
+   "fieldname": "gk_wrong_answer_points",
+   "fieldtype": "Float",
+   "label": "Penalty points per wrong GK answer",
+   "non_negative": 1
+  },
+  {
    "fieldname": "col_exam",
    "fieldtype": "Column Break"
   },
@@ -458,7 +467,7 @@
  "index_web_pages_for_search": 0,
  "issingle": 1,
  "links": [],
- "modified": "2026-11-23 12:00:00.000000",
+ "modified": "2026-11-26 13:00:00.000000",
  "modified_by": "Administrator",
  "module": "Bb Performance Manager",
  "name": "Performance Management Settings",

@@ -2,7 +2,8 @@
 
 Ranking rule
 ------------
-1. Lowest total penalty points.
+1. Lowest total penalty points: counted mistakes' points plus GK test penalty points (wrong
+   answers of first attempts, see services/exams.py; retests add none).
 2. The tie-breakers chosen in settings, in order (default: fewer mistakes).
 3. Still tied: the rank is shared (competition ranking 1, 1, 3). Every rank-1 employee wins.
 
@@ -170,10 +171,16 @@ def rule_text(chain=None) -> str:
 def compute(period: Period, only=None) -> list[frappe._dict]:
 	"""Live standings for ``period``: ranked rows first (best first), then unranked ones."""
 	rows = eligible_employees(period, only)
-	totals = mistake_totals(period, [r.employee for r in rows])
+	from bb_performance_manager.services import exams
+
+	employees = [r.employee for r in rows]
+	totals = mistake_totals(period, employees)
+	exam_points = exams.penalty_totals(period, employees)
 	minimum = cint(get_settings().minimum_days_in_period)
 	for r in rows:
-		r.points, r.mistakes = totals.get(r.employee, (0.0, 0))
+		mistake_points, r.mistakes = totals.get(r.employee, (0.0, 0))
+		r.exam_points = exam_points.get(r.employee, 0.0)
+		r.points = flt(mistake_points) + r.exam_points
 		r.ranked = r.days >= max(minimum, 1)
 		r.rank = None
 		r.is_winner = False
@@ -236,6 +243,7 @@ def snapshot_rows(period: Period) -> list[frappe._dict]:
 			"designation",
 			"points",
 			"mistakes",
+			"exam_points",
 			"rank",
 			"ranked",
 			"is_winner",
@@ -299,6 +307,7 @@ def finalize(period: Period, force: bool = False) -> int:
 				"is_winner": 1 if r.is_winner else 0,
 				"points": r.points,
 				"mistakes": r.mistakes,
+				"exam_points": r.exam_points,
 				"eligible_count": ranked_count,
 				"ranking_rule": rule,
 				"ranking_key": f"{period.key}:{r.employee}",
@@ -399,6 +408,7 @@ def employee_history(employee: str, period_type: str, limit: int = 24) -> dict:
 			"is_winner",
 			"points",
 			"mistakes",
+			"exam_points",
 			"eligible_count",
 		],
 		order_by="period_start desc",
@@ -416,6 +426,7 @@ def employee_history(employee: str, period_type: str, limit: int = 24) -> dict:
 				"is_winner": bool(r.is_winner),
 				"points": flt(r.points),
 				"mistakes": cint(r.mistakes),
+				"exam_points": flt(r.exam_points),
 				"of": cint(r.eligible_count),
 			}
 		)

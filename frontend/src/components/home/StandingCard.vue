@@ -41,7 +41,9 @@ defineProps<{ title: string; standing: MiniStanding; to: string }>()
 				<template v-else>Not ranked yet</template>
 			</p>
 			<p class="mt-0.5 text-xs text-facade-600">
-				<span class="font-semibold text-facade-700">{{ plural(standing.mistakes, "mistake") }}</span>, {{ fmtPoints(standing.points) }} {{ standing.points === 1 ? "penalty point" : "penalty points" }}
+				<span class="font-semibold text-facade-700">{{ plural(standing.mistakes, "mistake") }}</span>, {{ fmtPoints(standing.points) }} {{ standing.points === 1 ? "penalty point" : "penalty points" }}<template v-if="standing.exam_points">
+					(incl. {{ fmtPoints(standing.exam_points) }} from GK tests)</template
+				>
 			</p>
 			<p class="mt-2 inline-flex items-center gap-1 text-xs font-bold text-action-500 group-hover:text-action-600">
 				View leaderboard <ArrowRight class="h-3.5 w-3.5 transition-transform group-hover:translate-x-1" />

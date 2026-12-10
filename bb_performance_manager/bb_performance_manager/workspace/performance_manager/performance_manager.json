@@ -1,0 +1,157 @@
+{
+ "charts": [],
+ "content": "[{\"id\": \"pm_hdr0\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h5\\\"><b>APP</b></span>\", \"col\": 12}}, {\"id\": \"pm_sc0_0\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Open Performance App\", \"col\": 3}}, {\"id\": \"pm_sp1\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"pm_hdr1\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h5\\\"><b>MISTAKES</b></span>\", \"col\": 12}}, {\"id\": \"pm_sc1_0\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Employee Mistake\", \"col\": 3}}, {\"id\": \"pm_sc1_1\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Mistake Master\", \"col\": 3}}, {\"id\": \"pm_sc1_2\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Mistake Category\", \"col\": 3}}, {\"id\": \"pm_sp2\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"pm_hdr2\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h5\\\"><b>WORKLIST</b></span>\", \"col\": 12}}, {\"id\": \"pm_sc2_0\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Employee Worklist Entry\", \"col\": 3}}, {\"id\": \"pm_sc2_1\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Worklist Master\", \"col\": 3}}, {\"id\": \"pm_sc2_2\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Worklist Category\", \"col\": 3}}, {\"id\": \"pm_sp3\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"pm_hdr3\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h5\\\"><b>GK TESTS</b></span>\", \"col\": 12}}, {\"id\": \"pm_sc3_0\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"GK Test Allocation\", \"col\": 3}}, {\"id\": \"pm_sc3_1\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"GK Question Paper\", \"col\": 3}}, {\"id\": \"pm_sc3_2\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"GK Question\", \"col\": 3}}, {\"id\": \"pm_sc3_3\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"GK Question Category\", \"col\": 3}}, {\"id\": \"pm_sp4\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"pm_hdr4\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h5\\\"><b>PERFORMANCE</b></span>\", \"col\": 12}}, {\"id\": \"pm_sc4_0\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Performance Ranking\", \"col\": 3}}, {\"id\": \"pm_sc4_1\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Employee Meeting\", \"col\": 3}}, {\"id\": \"pm_sc4_2\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Staff Referral\", \"col\": 3}}, {\"id\": \"pm_sc4_3\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"EPMS Notification\", \"col\": 3}}, {\"id\": \"pm_sp5\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"pm_hdr5\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h5\\\"><b>SETTINGS</b></span>\", \"col\": 12}}, {\"id\": \"pm_sc5_0\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Performance Management Settings\", \"col\": 3}}]",
+ "creation": "2026-12-03 00:00:00.000000",
+ "custom_blocks": [],
+ "docstatus": 0,
+ "doctype": "Workspace",
+ "for_user": "",
+ "hide_custom": 0,
+ "icon": "star",
+ "idx": 0,
+ "indicator_color": "",
+ "is_hidden": 0,
+ "label": "Performance Manager",
+ "links": [],
+ "modified": "2026-12-03 00:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Bb Performance Manager",
+ "name": "Performance Manager",
+ "number_cards": [],
+ "owner": "Administrator",
+ "parent_page": "",
+ "public": 1,
+ "quick_lists": [],
+ "roles": [],
+ "sequence_id": 51.0,
+ "shortcuts": [
+  {
+   "color": "Blue",
+   "doc_view": "",
+   "label": "Open Performance App",
+   "type": "URL",
+   "url": "/performance"
+  },
+  {
+   "color": "Grey",
+   "doc_view": "List",
+   "label": "Employee Mistake",
+   "link_to": "Employee Mistake",
+   "stats_filter": "[]",
+   "type": "DocType"
+  },
+  {
+   "color": "Grey",
+   "doc_view": "List",
+   "label": "Mistake Master",
+   "link_to": "Mistake Master",
+   "stats_filter": "[]",
+   "type": "DocType"
+  },
+  {
+   "color": "Grey",
+   "doc_view": "List",
+   "label": "Mistake Category",
+   "link_to": "Mistake Category",
+   "stats_filter": "[]",
+   "type": "DocType"
+  },
+  {
+   "color": "Grey",
+   "doc_view": "List",
+   "label": "Employee Worklist Entry",
+   "link_to": "Employee Worklist Entry",
+   "stats_filter": "[]",
+   "type": "DocType"
+  },
+  {
+   "color": "Grey",
+   "doc_view": "List",
+   "label": "Worklist Master",
+   "link_to": "Worklist Master",
+   "stats_filter": "[]",
+   "type": "DocType"
+  },
+  {
+   "color": "Grey",
+   "doc_view": "List",
+   "label": "Worklist Category",
+   "link_to": "Worklist Category",
+   "stats_filter": "[]",
+   "type": "DocType"
+  },
+  {
+   "color": "Grey",
+   "doc_view": "List",
+   "label": "GK Test Allocation",
+   "link_to": "GK Test Allocation",
+   "stats_filter": "[]",
+   "type": "DocType"
+  },
+  {
+   "color": "Grey",
+   "doc_view": "List",
+   "label": "GK Question Paper",
+   "link_to": "GK Question Paper",
+   "stats_filter": "[]",
+   "type": "DocType"
+  },
+  {
+   "color": "Grey",
+   "doc_view": "List",
+   "label": "GK Question",
+   "link_to": "GK Question",
+   "stats_filter": "[]",
+   "type": "DocType"
+  },
+  {
+   "color": "Grey",
+   "doc_view": "List",
+   "label": "GK Question Category",
+   "link_to": "GK Question Category",
+   "stats_filter": "[]",
+   "type": "DocType"
+  },
+  {
+   "color": "Grey",
+   "doc_view": "List",
+   "label": "Performance Ranking",
+   "link_to": "Performance Ranking",
+   "stats_filter": "[]",
+   "type": "DocType"
+  },
+  {
+   "color": "Grey",
+   "doc_view": "List",
+   "label": "Employee Meeting",
+   "link_to": "Employee Meeting",
+   "stats_filter": "[]",
+   "type": "DocType"
+  },
+  {
+   "color": "Grey",
+   "doc_view": "List",
+   "label": "Staff Referral",
+   "link_to": "Staff Referral",
+   "stats_filter": "[]",
+   "type": "DocType"
+  },
+  {
+   "color": "Grey",
+   "doc_view": "List",
+   "label": "EPMS Notification",
+   "link_to": "EPMS Notification",
+   "stats_filter": "[]",
+   "type": "DocType"
+  },
+  {
+   "color": "Grey",
+   "doc_view": "",
+   "label": "Performance Management Settings",
+   "link_to": "Performance Management Settings",
+   "stats_filter": "[]",
+   "type": "DocType"
+  }
+ ],
+ "title": "Performance Manager"
+}

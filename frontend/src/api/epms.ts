@@ -17,6 +17,7 @@ import type {
 	Notice,
 	Page,
 	Referral,
+	TestName,
 	TimeUp,
 	WinnerGroup,
 	WorklistEntry,
@@ -38,11 +39,33 @@ export const rankingYears = () => call<number[]>("ranking.years")
 
 // mistakes
 export const mistakeOptions = () => call<MistakeOptions>("mistakes.options")
-/** Records a mistake with its photo proof and acknowledgement audio (both required), in one multipart request. */
-export const recordMistake = (args: Record<string, string>, photo: File, ackAudio: File, onProgress?: (f: number) => void) =>
-	upload<Mistake>("mistakes.record", photo, photo.name, { ...args, ack_audio: { file: ackAudio, name: ackAudio.name } }, onProgress)
-/** ``kind``: "proof" (photo proof) or "acknowledgement" (audio of the staff member accepting the mistake). */
-export const uploadMistakeProof = (name: string, file: Blob, fileName: string, kind: "proof" | "acknowledgement", onProgress?: (f: number) => void) =>
+/** Records a mistake with its photo proof (optional), explanation audio and acknowledgement audio (both required), in one multipart request. */
+export const recordMistake = (
+	args: Record<string, string>,
+	photo: File | null,
+	explanationAudio: File,
+	ackAudio: File,
+	onProgress?: (f: number) => void,
+) =>
+	upload<Mistake>(
+		"mistakes.record",
+		photo,
+		photo?.name ?? "",
+		{
+			...args,
+			explanation_audio: { file: explanationAudio, name: explanationAudio.name },
+			ack_audio: { file: ackAudio, name: ackAudio.name },
+		},
+		onProgress,
+	)
+/** ``kind``: "proof" (photo proof), "explanation" (audio explaining the mistake) or "acknowledgement" (audio of the staff member accepting the mistake). */
+export const uploadMistakeProof = (
+	name: string,
+	file: Blob,
+	fileName: string,
+	kind: "proof" | "explanation" | "acknowledgement",
+	onProgress?: (f: number) => void,
+) =>
 	upload<Mistake>("mistakes.upload_proof", file, fileName, { name, kind }, onProgress)
 export const getMistake = (name: string) => call<Mistake>("mistakes.get", { name })
 export const myMistakes = (args: Record<string, unknown>) => call<Page<Mistake> & { pending: number }>("mistakes.mine", args)
@@ -94,14 +117,30 @@ export const papers = () =>
 		"exams.papers",
 	)
 export const allocateTest = (args: Record<string, unknown>) =>
-	call<{ batch: string; created: string[]; skipped: { employee: string; reason: string }[]; names: Record<string, string> }>(
+	call<{
+		batch: string
+		created: string[]
+		skipped: { employee: string; reason: string }[]
+		names: Record<string, string>
+		window_start: string
+		window_end: string
+		open_24_hours: 0 | 1
+	}>(
 		"exams.allocate",
 		args,
 		POST,
 	)
 export const allocations = (args: Record<string, unknown>) => call<Page<ExamListRow>>("exams.allocations", args)
-export const importPreview = (file: Blob, fileName: string) => upload<ImportPreview>("exams.import_preview", file, fileName, {}).promise
-export const importCommit = (token: string) => call<ImportPreview>("exams.import_commit", { token }, POST)
+export const scheduleRetest = (args: Record<string, unknown>) =>
+	call<{ name: string; status: string; attempt_no: number; retest_of: string }>("exams.retest", args, POST)
+export const testNames = () => call<TestName[]>("exams.test_names")
+export const createTestName = (name: string, description = "") =>
+	call<{ name: string; created: boolean }>("exams.create_test_name", { name, description }, POST)
+export const importPreview = (file: Blob, fileName: string, category = "") =>
+	upload<ImportPreview>("exams.import_preview", file, fileName, { category }).promise
+export const importRevalidate = (token: string, category = "") =>
+	call<ImportPreview>("exams.import_revalidate", { token, category }, POST)
+export const importCommit = (token: string, category = "") => call<ImportPreview>("exams.import_commit", { token, category }, POST)
 export const TEMPLATE_URL = "/api/method/bb_performance_manager.api.exams.template"
 
 // referrals

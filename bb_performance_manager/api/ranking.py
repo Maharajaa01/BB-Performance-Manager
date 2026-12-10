@@ -8,7 +8,7 @@ Numbers come only from services/ranking.py. Visibility:
 
 import frappe
 from frappe import _
-from frappe.utils import cint, getdate, today
+from frappe.utils import cint, flt, getdate, today
 
 from bb_performance_manager import permissions
 from bb_performance_manager.services import periods, ranking
@@ -50,6 +50,7 @@ def _public(row, wins: dict) -> dict:
 		"designation": row.designation,
 		"points": row.points,
 		"mistakes": row.mistakes,
+		"exam_points": flt(row.get("exam_points")),
 		"rank": row.rank,
 		"ranked": bool(row.ranked),
 		"is_winner": bool(row.is_winner),
@@ -65,14 +66,20 @@ def leaderboard(
 	date: str | None = None,
 	search: str | None = None,
 	department: str | None = None,
+	designation: str | None = None,
 	limit=25,
 	start=0,
 ) -> dict:
+	"""``designation``: who is the star within one designation. The podium, ranks, summary and
+	"me" are then for that designation only; ``overall_rank`` keeps the academy-wide rank."""
 	ctx = _require_access()
 	period = _period(period_type, year, month, date)
 	status, rows = ranking.standings(period)
 	wins = ranking.win_counts(period.period_type, [r.employee for r in rows])
 	public = [_public(r, wins) for r in rows]
+	designations = sorted({r["designation"] for r in public if r["designation"]})
+	if designation:
+		public = _rank_within([r for r in public if r["designation"] == designation])
 	ranked = [r for r in public if r["ranked"]]
 
 	full = ctx.is_management or get_settings().leaderboard_visibility == FULL
@@ -125,7 +132,21 @@ def leaderboard(
 		"rows": table[start : start + limit],
 		"total": len(table),
 		"departments": sorted({r["department"] for r in public if r["department"]}) if full else [],
+		"designations": designations,
+		"designation": designation or None,
 	}
+
+
+def _rank_within(group: list[dict]) -> list[dict]:
+	"""Re-rank a subset by the overall order. Overall ranks already encode every tie-breaker, so
+	competition ranking on them keeps ties shared (1, 1, 3) and the subset's rank 1s win."""
+	for r in group:
+		r["overall_rank"] = r["rank"]
+	ranked = [r for r in group if r["ranked"]]
+	for r in ranked:
+		r["rank"] = 1 + sum(1 for o in ranked if o["overall_rank"] < r["overall_rank"])
+		r["is_winner"] = r["rank"] == 1
+	return group
 
 
 @frappe.whitelist(methods=["GET"])
@@ -166,6 +187,7 @@ def employee_history(employee: str | None = None) -> dict:
 				"of": sum(1 for r in rows if r.ranked),
 				"points": mine.points if mine else 0,
 				"mistakes": mine.mistakes if mine else 0,
+				"exam_points": flt(mine.get("exam_points")) if mine else 0,
 			},
 		}
 	return out

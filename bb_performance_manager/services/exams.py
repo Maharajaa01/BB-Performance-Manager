@@ -15,6 +15,16 @@ Integrity rules
 Time per question, first non-zero of: the allocation's "Time per question", the paper row's
 limit, the question's own limit, Settings > "Default time per question" (0 everywhere: none).
 Marks: the paper row's marks (which default to the question's). No negative marking.
+
+Retest: a failed test is flagged "Retest due" and its allocator (else the employee's managers) is
+told. Management then schedules the retest (``schedule_retest``), a new allocation linked back
+through ``retest_of`` with the next ``attempt_no``. Cancelling that retest makes it due again; a
+failed retest is due its own retest.
+
+Team Performance: each answer chosen wrong adds Settings > "Penalty points per wrong GK answer"
+to the employee's penalty points, fixed on the test as ``penalty_points`` when it is submitted
+and counted in the period of the submission date. Skipped questions add nothing. A retest adds
+no points and is left out of the GK average, so only the first attempt counts.
 """
 
 import datetime
@@ -69,19 +79,10 @@ def question_expired(row, now=None) -> bool:
 
 
 # ---------------------------------------------------------------------------- allocation
-def allocate(
-	paper: str,
-	employees,
-	test_date,
-	start_time,
-	end_time,
-	passing_marks,
-	duration_minutes=None,
-	question_seconds=0,
-	randomize=0,
-) -> dict:
-	"""Allocate ``paper`` to many employees at once. Returns created and skipped (with reasons)."""
-	ctx = permissions.require_management()
+OPEN_24_HOURS_MINUTES = 24 * 60
+
+
+def _active_paper(paper: str):
 	p = frappe.db.get_value(
 		GK_PAPER,
 		paper,
@@ -92,12 +93,11 @@ def allocate(
 		frappe.throw(_("Choose an active question paper."))
 	if not cint(p.total_questions):
 		frappe.throw(_("This question paper has no questions."))
-	if isinstance(employees, str):
-		employees = frappe.parse_json(employees)
-	employees = [e for e in dict.fromkeys(employees or []) if e]
-	if not employees:
-		frappe.throw(_("Choose at least one employee."))
+	return p
 
+
+def _window(test_date, start_time, end_time, duration: int):
+	"""Validated (test_date, window_start, window_end) for a test of ``duration`` minutes."""
 	test_date = getdate(test_date)
 	window_start = datetime.datetime.combine(test_date, get_time(start_time))
 	window_end = datetime.datetime.combine(test_date, get_time(end_time))
@@ -106,23 +106,110 @@ def allocate(
 	if window_end <= now_datetime():
 		frappe.throw(_("The test window has already closed. Choose a later date or time."))
 	window_minutes = int((window_end - window_start).total_seconds() // 60)
-	duration = (
-		cint(duration_minutes)
-		or cint(p.default_duration_minutes)
-		or cint(get_settings().default_test_minutes)
-		or 30
-	)
 	if duration > window_minutes:
 		frappe.throw(
 			_("The duration ({0} min) is longer than the test window ({1} min).").format(
 				duration, window_minutes
 			)
 		)
+	return test_date, window_start, window_end
+
+
+def _window_24_hours(duration: int):
+	"""(test_date, window_start, window_end) for a test open from now for 24 hours."""
+	if duration > OPEN_24_HOURS_MINUTES:
+		frappe.throw(
+			_("The duration ({0} min) is longer than the 24-hour window.").format(duration)
+		)
+	window_start = now_datetime().replace(second=0, microsecond=0)
+	return window_start.date(), window_start, window_start + datetime.timedelta(hours=24)
+
+
+def _passing(passing_marks, p) -> float:
 	passing = flt(passing_marks)
 	if passing <= 0 or passing > flt(p.total_marks):
 		frappe.throw(
 			_("Passing marks must be between 0 and the paper's total of {0}.").format(flt(p.total_marks))
 		)
+	return passing
+
+
+def _create(p, employee, batch, allocated_by, test_date, window_start, window_end, duration, **extra):
+	doc = frappe.get_doc(
+		{
+			"doctype": GK_ALLOCATION,
+			"paper": p.name,
+			"employee": employee,
+			"status": Exam.SCHEDULED,
+			"batch": batch,
+			"allocated_by": allocated_by,
+			"test_date": test_date,
+			"window_start": window_start,
+			"window_end": window_end,
+			"duration_minutes": duration,
+			"total_questions": cint(p.total_questions),
+			"total_marks": flt(p.total_marks),
+			"allocation_key": f"{batch}:{employee}",
+			**extra,
+		}
+	)
+	doc.flags.epms_service = True
+	doc.insert(ignore_permissions=True)
+	return doc
+
+
+def _schedule_text(doc) -> str:
+	if cint(doc.open_24_hours):
+		return _("{0}, open now for 24 hours until {1} ({2} min)").format(
+			doc.paper,
+			frappe.format_value(doc.window_end, {"fieldtype": "Datetime"}),
+			doc.duration_minutes,
+		)
+	return _("{0} on {1}, {2}-{3} ({4} min)").format(
+		doc.paper,
+		frappe.format_value(doc.test_date, {"fieldtype": "Date"}),
+		get_datetime(doc.window_start).strftime("%H:%M"),
+		get_datetime(doc.window_end).strftime("%H:%M"),
+		doc.duration_minutes,
+	)
+
+
+def allocate(
+	paper: str,
+	employees,
+	test_date,
+	start_time,
+	end_time,
+	passing_marks,
+	duration_minutes=None,
+	question_seconds=0,
+	randomize=0,
+	open_24_hours=0,
+) -> dict:
+	"""Allocate ``paper`` to many employees at once. Returns created and skipped (with reasons).
+
+	``open_24_hours``: the test opens on allocation and closes 24 hours later; the date and
+	times are then ignored."""
+	ctx = permissions.require_management()
+	p = _active_paper(paper)
+	if isinstance(employees, str):
+		employees = frappe.parse_json(employees)
+	employees = [e for e in dict.fromkeys(employees or []) if e]
+	if not employees:
+		frappe.throw(_("Choose at least one employee."))
+
+	duration = (
+		cint(duration_minutes)
+		or cint(p.default_duration_minutes)
+		or cint(get_settings().default_test_minutes)
+		or 30
+	)
+	open_24_hours = 1 if cint(open_24_hours) else 0
+	if open_24_hours:
+		test_date, window_start, window_end = _window_24_hours(duration)
+	else:
+		test_date, window_start, window_end = _window(test_date, start_time, end_time, duration)
+	passing = _passing(passing_marks, p)
 
 	batch = frappe.generate_hash(length=10)
 	created, skipped = [], []
@@ -148,41 +235,108 @@ def allocate(
 		elif frappe.db.get_value("Employee", emp, "status") != "Active":
 			skipped.append({"employee": emp, "reason": _("Not an active employee.")})
 		else:
-			doc = frappe.get_doc(
-				{
-					"doctype": GK_ALLOCATION,
-					"paper": paper,
-					"employee": emp,
-					"status": Exam.SCHEDULED,
-					"batch": batch,
-					"allocated_by": ctx.user,
-					"test_date": test_date,
-					"window_start": window_start,
-					"window_end": window_end,
-					"duration_minutes": duration,
-					"question_seconds": max(cint(question_seconds), 0),
-					"passing_marks": passing,
-					"randomize": 1 if cint(randomize) else 0,
-					"total_questions": cint(p.total_questions),
-					"total_marks": flt(p.total_marks),
-					"allocation_key": f"{batch}:{emp}",
-				}
+			doc = _create(
+				p,
+				emp,
+				batch,
+				ctx.user,
+				test_date,
+				window_start,
+				window_end,
+				duration,
+				question_seconds=max(cint(question_seconds), 0),
+				passing_marks=passing,
+				randomize=1 if cint(randomize) else 0,
+				open_24_hours=open_24_hours,
+				# Already open: the allocation notice is the reminder.
+				reminded_on=window_start if open_24_hours else None,
 			)
-			doc.flags.epms_service = True
-			doc.insert(ignore_permissions=True)
 			created.append(doc.name)
-			_tell_employee(
-				doc,
-				_("New GK test: {0} on {1}, {2}-{3} ({4} min).").format(
-					paper,
-					frappe.format_value(test_date, {"fieldtype": "Date"}),
-					window_start.strftime("%H:%M"),
-					window_end.strftime("%H:%M"),
-					duration,
-				),
-				"exam_allocated",
-			)
-	return {"batch": batch, "created": created, "skipped": skipped, "names": names}
+			_tell_employee(doc, _("New GK test: {0}.").format(_schedule_text(doc)), "exam_allocated")
+	return {
+		"batch": batch,
+		"created": created,
+		"skipped": skipped,
+		"names": names,
+		# The actual window, so the manager can tell staff when the test opens and closes.
+		"window_start": str(window_start),
+		"window_end": str(window_end),
+		"open_24_hours": open_24_hours,
+	}
+
+
+# ---------------------------------------------------------------------------- retest
+def schedule_retest(
+	name: str,
+	test_date,
+	start_time,
+	end_time,
+	duration_minutes=None,
+	question_seconds=None,
+	passing_marks=None,
+	paper: str | None = None,
+):
+	"""Schedule the retest an employee owes for a failed test.
+
+	Defaults come from the failed test (same paper, duration, time per question, pass mark);
+	a different paper may be chosen so the retest is not the reviewed questions again. The
+	question order is always shuffled. A failed retest is itself due a retest, and so on."""
+	failed = frappe.get_doc(GK_ALLOCATION, name, for_update=True)
+	ctx = permissions.require_can_manage(failed.employee)
+	if failed.status != Exam.SUBMITTED or failed.result != "Fail":
+		frappe.throw(_("Only a failed test needs a retest."))
+	if failed.retest and frappe.db.get_value(GK_ALLOCATION, failed.retest, "status") != Exam.CANCELLED:
+		frappe.throw(_("A retest is already scheduled for this test: {0}.").format(failed.retest))
+	if frappe.db.get_value("Employee", failed.employee, "status") != "Active":
+		frappe.throw(_("Not an active employee."))
+
+	p = _active_paper(paper or failed.paper)
+	if frappe.db.exists(
+		GK_ALLOCATION, {"paper": p.name, "employee": failed.employee, "status": ["in", OPEN]}
+	):
+		frappe.throw(_("{0} already has this paper scheduled or in progress.").format(failed.employee_name))
+	duration = cint(duration_minutes) or cint(failed.duration_minutes) or cint(p.default_duration_minutes) or 30
+	test_date, window_start, window_end = _window(test_date, start_time, end_time, duration)
+	passing = _passing(
+		passing_marks if flt(passing_marks) else (failed.passing_marks if p.name == failed.paper else 0), p
+	)
+	seconds = failed.question_seconds if question_seconds in (None, "") else question_seconds
+
+	doc = _create(
+		p,
+		failed.employee,
+		frappe.generate_hash(length=10),
+		ctx.user,
+		test_date,
+		window_start,
+		window_end,
+		duration,
+		question_seconds=max(cint(seconds), 0),
+		passing_marks=passing,
+		randomize=1,
+		attempt_no=cint(failed.attempt_no or 1) + 1,
+		retest_of=failed.name,
+	)
+	failed.retest = doc.name
+	failed.retest_due = 0
+	failed.flags.epms_service = True
+	failed.save(ignore_permissions=True)
+	_tell_employee(
+		doc, _("Retest scheduled for {0}: {1}.").format(failed.paper, _schedule_text(doc)), "exam_retest"
+	)
+	return doc
+
+
+def _retest_cancelled(doc):
+	"""A cancelled retest leaves the failed test owing one again."""
+	if not doc.retest_of:
+		return
+	failed = frappe.get_doc(GK_ALLOCATION, doc.retest_of, for_update=True)
+	if failed.retest == doc.name:
+		failed.retest = None
+		failed.retest_due = 1
+		failed.flags.epms_service = True
+		failed.save(ignore_permissions=True)
 
 
 def cancel(name: str, reason: str):
@@ -196,6 +350,7 @@ def cancel(name: str, reason: str):
 	doc.submit_reason = reason.strip()[:140]
 	doc.flags.epms_service = True
 	doc.save(ignore_permissions=True)
+	_retest_cancelled(doc)
 	return doc
 
 
@@ -212,6 +367,11 @@ def _own(name: str, lock: bool = False):
 	if doc.employee != emp.name:
 		frappe.throw(_("This test is not allocated to you."), frappe.PermissionError)
 	return doc
+
+
+def is_past_deadline(deadline, now=None) -> bool:
+	"""True once an attempt's time, grace included, has run out."""
+	return (now or now_datetime()) > _grace(deadline)
 
 
 def finalize_if_due(doc, now=None) -> bool:
@@ -363,6 +523,15 @@ def submit(name: str):
 		return doc
 	if doc.status != Exam.IN_PROGRESS:
 		frappe.throw(_("This test is not in progress."))
+	now = now_datetime()
+	pending = [r.seq for r in doc.answers if not r.selected_option and not question_expired(r, now)]
+	if pending:
+		frappe.throw(
+			_("Answer every question before submitting. Still open: {0}.").format(
+				", ".join(str(x) for x in sorted(pending))
+			),
+			title=_("Test not complete"),
+		)
 	grade(doc, Exam.BY_EMPLOYEE)
 	return doc
 
@@ -386,6 +555,8 @@ def grade(doc, reason: str):
 	doc.marks_obtained = obtained
 	doc.percentage = round(obtained / total * 100, 2) if total else 0
 	doc.result = "Pass" if obtained >= flt(doc.passing_marks) else "Fail"
+	doc.penalty_points = penalty_points(doc)
+	doc.retest_due = 1 if doc.result == "Fail" else 0
 	doc.status = Exam.SUBMITTED
 	doc.submitted_on = now_datetime()
 	doc.submit_reason = reason
@@ -393,6 +564,39 @@ def grade(doc, reason: str):
 	doc.save(ignore_permissions=True)
 	if result_visible(doc, for_employee=True):
 		_tell_employee(doc, _("Your result for {0} is ready.").format(doc.paper), "exam_result")
+	if doc.retest_due:
+		_tell_retest_due(doc)
+
+
+def _tell_retest_due(doc):
+	"""The manager who allocated the test (else every manager of the employee) schedules the retest."""
+	allocator = doc.allocated_by if frappe.db.get_value("User", doc.allocated_by, "enabled") else None
+	recipients = (
+		[allocator]
+		if allocator and permissions.can_manage_employee(doc.employee, allocator)
+		else notify.managers_of(doc.employee)
+	)
+	notify.notify(
+		recipients,
+		_("{0} failed {1} ({2}/{3}). Schedule a retest.").format(
+			doc.employee_name, doc.paper, flt(doc.marks_obtained), flt(doc.total_marks)
+		),
+		GK_ALLOCATION,
+		doc.name,
+		"exam_retest_due",
+		f"exam:{doc.name}:exam_retest_due",
+	)
+
+
+def is_retest(doc) -> bool:
+	return bool(doc.retest_of) or cint(doc.attempt_no) > 1
+
+
+def penalty_points(doc) -> float:
+	"""Team Performance points for a graded test: wrong answers x the setting; none for a retest."""
+	if is_retest(doc):
+		return 0.0
+	return cint(doc.incorrect) * max(flt(get_settings().gk_wrong_answer_points), 0)
 
 
 # ---------------------------------------------------------------------------- results
@@ -478,6 +682,9 @@ def result(doc, for_employee: bool) -> dict:
 		"submitted_on": doc.submitted_on,
 		"submit_reason": doc.submit_reason,
 		"visible": result_visible(doc, for_employee),
+		"attempt_no": cint(doc.attempt_no) or 1,
+		"counts_in_ranking": not is_retest(doc),
+		"retest_of": doc.retest_of,
 	}
 	if not out["visible"]:
 		rule = get_settings().result_visibility
@@ -505,9 +712,18 @@ def result(doc, for_employee: bool) -> dict:
 				"percentage",
 				"passing_marks",
 				"result",
+				"penalty_points",
 			)
 		}
 	)
+	out["retest_due"] = bool(doc.retest_due)
+	out["can_schedule_retest"] = bool(
+		doc.retest_due and not for_employee and permissions.can_manage_employee(doc.employee)
+	)
+	if doc.retest:
+		out["retest"] = frappe.db.get_value(
+			GK_ALLOCATION, doc.retest, ["name", "status", "window_start", "window_end"], as_dict=True
+		)
 	if not for_employee or cint(get_settings().show_answer_review):
 		out["review"] = [
 			{
@@ -577,16 +793,36 @@ def run_due() -> dict:
 	return out
 
 
-# ---------------------------------------------------------------------------- ranking tie-breaker
+# ---------------------------------------------------------------------------- ranking
+FIRST_ATTEMPT = "ifnull(retest_of, '') = '' and ifnull(attempt_no, 1) <= 1"
+
+
+def penalty_totals(period, employees) -> dict[str, float]:
+	"""{employee: wrong-answer penalty points} of first-attempt tests submitted in ``period``."""
+	employees = list(employees or [])
+	if not employees:
+		return {}
+	data = frappe.db.sql(
+		f"""select employee, sum(penalty_points) from `tab{GK_ALLOCATION}`
+		where employee in %(e)s and status = %(s)s and {FIRST_ATTEMPT}
+			and date(submitted_on) between %(start)s and %(end)s
+		group by employee""",
+		{"e": tuple(employees), "s": Exam.SUBMITTED, "start": period.start, "end": period.end},
+	)
+	return {emp: flt(points) for emp, points in data if flt(points)}
+
+
 def average_percentages(period, rows) -> dict[str, float]:
-	"""Tie-breaker "Higher GK exam average": minus the average percentage of tests submitted in
-	the period (lower ranks higher). Employees without a submitted test count as 0."""
+	"""Tie-breaker "Higher GK exam average": minus the average percentage of first-attempt tests
+	submitted in the period (lower ranks higher). Retests do not count. Employees without a
+	submitted test count as 0."""
 	employees = [r.employee for r in rows]
 	if not employees:
 		return {}
 	data = frappe.db.sql(
 		f"""select employee, avg(percentage) from `tab{GK_ALLOCATION}`
-		where employee in %(e)s and status = %(s)s and date(submitted_on) between %(start)s and %(end)s
+		where employee in %(e)s and status = %(s)s and {FIRST_ATTEMPT}
+			and date(submitted_on) between %(start)s and %(end)s
 		group by employee""",
 		{"e": tuple(employees), "s": Exam.SUBMITTED, "start": period.start, "end": period.end},
 	)

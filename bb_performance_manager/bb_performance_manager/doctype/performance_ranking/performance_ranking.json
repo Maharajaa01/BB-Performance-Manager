@@ -22,6 +22,7 @@
   "col_result",
   "points",
   "mistakes",
+  "exam_points",
   "eligible_count",
   "detail_section",
   "ranking_rule",
@@ -63,6 +64,7 @@
   {
    "fieldname": "employee",
    "fieldtype": "Link",
+   "ignore_user_permissions": 1,
    "in_standard_filter": 1,
    "label": "Employee",
    "options": "Employee",
@@ -136,6 +138,13 @@
    "read_only": 1
   },
   {
+   "description": "Part of the penalty points that came from wrong GK test answers.",
+   "fieldname": "exam_points",
+   "fieldtype": "Float",
+   "label": "GK test points",
+   "read_only": 1
+  },
+  {
    "fieldname": "eligible_count",
    "fieldtype": "Int",
    "label": "Employees ranked in the period",
@@ -169,7 +178,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-11-14 12:00:00.000000",
+ "modified": "2026-12-01 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Bb Performance Manager",
  "name": "Performance Ranking",

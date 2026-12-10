@@ -182,6 +182,7 @@ def record_as(user, employee, mistake, awaiting_response=True, **kw):
 	kw.setdefault("identified_by", DEFAULT_SPOTTER)
 	kw.setdefault("photo", ("proof.png", PNG))
 	kw.setdefault("ack_audio", ("ack.webm", AUDIO))
+	kw.setdefault("explanation_audio", ("explain.webm", AUDIO))
 	with as_user(user):
 		doc = mistakes.record(employee, mistake, **kw)
 	if awaiting_response and doc.acknowledgement_status == Ack.AGREED:
@@ -299,13 +300,16 @@ def test_duplicates(w):
 	set_setting("duplicate_window_minutes", 0)
 
 
-def test_record_requires_identifier_and_photo(w):
+def test_record_requires_identifier_and_audio(w):
 	before = frappe.db.count(EMPLOYEE_MISTAKE, {"employee": w.staff1.employee})
 	expect_error(record_as, w.mgr.user, w.staff1.employee, w.late, identified_by=None, contains="identified")
 	expect_error(
 		record_as, w.mgr.user, w.staff1.employee, w.late, identified_by=w.staff2.employee, contains="from the list"
 	)
-	expect_error(record_as, w.mgr.user, w.staff1.employee, w.late, photo=None, contains="photo")
+	expect_error(record_as, w.mgr.user, w.staff1.employee, w.late, explanation_audio=None, contains="explanation")
+	expect_error(
+		record_as, w.mgr.user, w.staff1.employee, w.late, explanation_audio=("e.png", PNG), contains="audio recording"
+	)
 	expect_error(record_as, w.mgr.user, w.staff1.employee, w.late, photo=("proof.gif", PNG), contains="JPG")
 	expect_error(record_as, w.mgr.user, w.staff1.employee, w.late, ack_audio=None, contains="audio")
 	expect_error(
@@ -316,6 +320,12 @@ def test_record_requires_identifier_and_photo(w):
 	doc = record_as(w.mgr.user, w.staff1.employee, w.late)
 	check(doc.identified_by == w.spotter.employee, "identified_by not saved")
 	check(doc.proof_photo and doc.proof_photo.startswith("/private/files/"), "photo proof not attached")
+	check(
+		doc.explanation_audio and doc.explanation_audio.startswith("/private/files/"),
+		"explanation audio not attached",
+	)
+	no_photo = record_as(w.mgr.user, w.staff1.employee, w.late, photo=None)
+	check(not no_photo.proof_photo and no_photo.explanation_audio, "photo proof is optional")
 	check(
 		doc.acknowledgement_audio and doc.acknowledgement_audio.startswith("/private/files/"),
 		"acknowledgement audio not attached",
@@ -393,9 +403,9 @@ def test_record_flow_end_to_end(w):
 	}
 	# 2. anything missing is refused over HTTP and nothing is saved
 	for missing, files, words in (
-		("identified_by", {"file": ("p.jpg", proof), "ack_audio": ("a.webm", ack)}, "identified"),
-		(None, {"ack_audio": ("a.webm", ack)}, "photo"),
-		(None, {"file": ("p.jpg", proof)}, "audio"),
+		("identified_by", {"file": ("p.jpg", proof), "explanation_audio": ("e.webm", ack), "ack_audio": ("a.webm", ack)}, "identified"),
+		(None, {"file": ("p.jpg", proof), "ack_audio": ("a.webm", ack)}, "explanation"),
+		(None, {"file": ("p.jpg", proof), "explanation_audio": ("e.webm", ack)}, "acknowledgement audio"),
 	):
 		args = {k: v for k, v in fields.items() if k != missing}
 		expect_error(http_call, w.mgr.user, "POST", "mistakes.record", args, files, contains=words)
@@ -403,21 +413,21 @@ def test_record_flow_end_to_end(w):
 	check(frappe.db.count(EMPLOYEE_MISTAKE, {"employee": staff.employee}) == count_before, "refusals saved nothing")
 	expect_error(  # staff cannot record
 		http_call, w.staff1.user, "POST", "mistakes.record", fields,
-		{"file": ("p.jpg", proof), "ack_audio": ("a.webm", ack)}, exc=frappe.PermissionError,
+		{"file": ("p.jpg", proof), "explanation_audio": ("e.webm", ack), "ack_audio": ("a.webm", ack)}, exc=frappe.PermissionError,
 	)
 
 	# 3. the manager records it with the photo and the audio in one request
 	m = http_call(
 		w.mgr.user, "POST", "mistakes.record", {**fields, "request_id": "e2e-flow-0001"},
-		{"file": ("proof.jpg", proof), "ack_audio": ("ack.webm", ack)},
+		{"file": ("proof.jpg", proof), "explanation_audio": ("explain.webm", ack + b"e"), "ack_audio": ("ack.webm", ack)},
 	)
 	check(m.acknowledgement_status == Ack.AGREED, "recorded as Agreed")
 	check(m.acknowledged_on and not m.acknowledgement_deadline, "acknowledged at recording, no deadline")
 	check(str(m.mistake_time).startswith("10:15"), "time saved")
 	check(m.identified_by == w.spotter.employee, "identified by saved")
-	check(m.proof_photo and m.acknowledgement_audio, "photo and audio saved")
-	check(m.proof_photo != m.acknowledgement_audio, "two separate files")
-	for url in (m.proof_photo, m.acknowledgement_audio):
+	check(m.proof_photo and m.explanation_audio and m.acknowledgement_audio, "photo and both audios saved")
+	check(len({m.proof_photo, m.explanation_audio, m.acknowledgement_audio}) == 3, "three separate files")
+	for url in (m.proof_photo, m.explanation_audio, m.acknowledgement_audio):
 		check(url.startswith("/private/files/"), "files are private")
 		f = frappe.get_doc("File", {"file_url": url, "attached_to_name": m.name})
 		check(f.attached_to_doctype == EMPLOYEE_MISTAKE, "file attached to the mistake")
@@ -426,7 +436,7 @@ def test_record_flow_end_to_end(w):
 		check(not frappe.has_permission("File", "read", doc=f, user=w.staff1.user), "colleague cannot")
 	again = http_call(
 		w.mgr.user, "POST", "mistakes.record", {**fields, "request_id": "e2e-flow-0001"},
-		{"file": ("proof.jpg", proof), "ack_audio": ("ack.webm", ack)},
+		{"file": ("proof.jpg", proof), "explanation_audio": ("explain.webm", ack + b"e"), "ack_audio": ("ack.webm", ack)},
 	)
 	check(again.name == m.name, "a retried submission returns the same mistake")
 
@@ -465,6 +475,11 @@ def test_record_flow_end_to_end(w):
 	)
 	check(retaken.acknowledgement_audio != m.acknowledgement_audio, "audio replaced")
 	check(retaken.proof_photo == m.proof_photo, "proof untouched by an audio re-record")
+	retaken = http_call(
+		w.mgr.user, "POST", "mistakes.upload_proof", {"name": m.name, "kind": "explanation"},
+		{"file": ("explain2.m4a", AUDIO + b"3")},
+	)
+	check(retaken.explanation_audio != m.explanation_audio, "explanation audio replaced")
 	retaken = http_call(
 		w.mgr.user, "POST", "mistakes.upload_proof", {"name": m.name}, {"file": ("proof2.jpg", _image("yellow"))}
 	)
@@ -1996,7 +2011,7 @@ def test_gk_question_import(w):
 	cat = w.gk_cat
 
 	def row(q, ans="A", category=cat, a="1", b="2", c="3", d="4", marks=1):
-		return [q, "Single Choice", category, "Easy", a, b, c, d, ans, "", marks, 0, "Yes"]
+		return [q, "Single Choice", category, "Easy", a, b, c, d, ans, marks, 0]
 
 	bad = _xlsx(
 		[
@@ -2015,8 +2030,8 @@ def test_gk_question_import(w):
 		where = {(e["row"], e["column"]) for e in pv["errors"]}
 		for expected in (
 			(3, "Option C"),
-			(4, "Correct Answer"),
-			(5, "Category"),
+			(4, "Correct Option"),
+			(5, "Test Name"),
 			(6, "Question"),
 			(7, "Question"),
 			(8, "Marks"),
@@ -2047,6 +2062,67 @@ def test_gk_question_import(w):
 		expect_error(qi.commit, good["token"], exc=frappe.PermissionError, contains="no longer available")
 	with as_user(w.ex1.user):
 		expect_error(qi.preview, "q.xlsx", bad, exc=frappe.PermissionError)
+		expect_error(qi.create_test_name, "EPMS Import New Test", exc=frappe.PermissionError)
+
+	# The test name chosen on the page: create it there, then every row goes into it.
+	unknown = _xlsx([row("EPMS import: gamma", category="EPMS Import New Test"), row("EPMS import: delta", category="")])
+	with as_user(w.mgr.user):
+		pv = qi.preview("q.xlsx", unknown)
+		check(pv["missing_test_names"] == ["EPMS Import New Test"], f"missing test names {pv['missing_test_names']}")
+		where = {(e["row"], e["column"]) for e in pv["errors"]}
+		check(where == {(2, "Test Name"), (3, "Test Name")}, f"test name errors {sorted(where)}")
+		expect_error(qi.preview, "q.xlsx", unknown, "Does Not Exist", contains="does not exist")
+		made = qi.create_test_name("  EPMS Import   New Test ")
+		check(made == {"name": "EPMS Import New Test", "created": True}, f"created {made}")
+		check(qi.create_test_name("epms import new test")["created"] is False, "same name in other case reused")
+		check(
+			any(t["name"] == "EPMS Import New Test" and t["questions"] == 0 for t in qi.test_names()),
+			"listed with zero questions",
+		)
+		again = qi.revalidate(pv["token"], "EPMS Import New Test")
+		check(again["can_import"] and again["category"] == "EPMS Import New Test", f"revalidate {again['errors']}")
+		done = qi.commit(pv["token"], "EPMS Import New Test")
+		cats = set(frappe.get_all("GK Question", filters={"name": ["in", done["questions"]]}, pluck="category"))
+		check(done["imported"] == 2 and cats == {"EPMS Import New Test"}, f"imported into chosen test {cats}")
+		# Imported questions land in the test's paper, ready to allocate.
+		paper = frappe.get_doc("GK Question Paper", "EPMS Import New Test")
+		check(
+			done["papers"] == [{"name": paper.name, "created": True, "added": 2}]
+			and paper.category == "EPMS Import New Test"
+			and paper.is_active
+			and sorted(r.question for r in paper.questions) == sorted(done["questions"]),
+			f"paper created from the import {done['papers']}",
+		)
+		more = qi.preview("q.xlsx", _xlsx([row("EPMS import: epsilon", category="")]), "EPMS Import New Test")
+		more = qi.commit(more["token"], "EPMS Import New Test")
+		check(
+			more["papers"] == [{"name": paper.name, "created": False, "added": 1}]
+			and frappe.db.get_value("GK Question Paper", paper.name, "total_questions") == 3,
+			f"next import appended to the same paper {more['papers']}",
+		)
+		ex = qi.preview("q.xlsx", _xlsx([row(qi.TEMPLATE_EXAMPLE)]))
+		check(
+			{(e["row"], e["column"]) for e in ex["errors"]} == {(2, "Question")} and not ex["can_import"],
+			"template example row rejected",
+		)
+		# Repair: a test with loose questions and no paper gets one; tests with papers are only reported.
+		frappe.get_doc(
+			{"doctype": "GK Question Category", "category_name": "EPMS Loose Test"}
+		).insert(ignore_permissions=True)
+		loose = frappe.get_doc(
+			{
+				"doctype": "GK Question", "question": "EPMS import: loose one", "category": "EPMS Loose Test",
+				"option_a": "1", "option_b": "2", "option_c": "3", "option_d": "4", "correct_answer": "A",
+			}
+		).insert(ignore_permissions=True)
+		dry = {r["category"]: r for r in qi.papers_for_unassigned_questions(dry_run=True)}
+		check(dry["EPMS Loose Test"]["would_add"] == [loose.name], f"dry run {dry.get('EPMS Loose Test')}")
+		check(not frappe.db.exists("GK Question Paper", "EPMS Loose Test"), "dry run creates nothing")
+		qi.papers_for_unassigned_questions()
+		check(
+			frappe.get_all("GK Question Paper Item", {"parent": "EPMS Loose Test"}, pluck="question") == [loose.name],
+			"repair built the missing paper",
+		)
 
 
 def test_gk_allocation(w):
@@ -2096,6 +2172,30 @@ def test_gk_allocation(w):
 		expect_error(
 			exams.allocate, w.gk_paper, [w.ex3.employee], day, "11:00", "10:00", 3, contains="after the start"
 		)
+		expect_error(
+			exams.allocate,
+			w.gk_paper,
+			[w.ex3.employee],
+			None,
+			None,
+			None,
+			3,
+			1500,
+			open_24_hours=1,
+			contains="24-hour",
+		)
+		# 24 hours: date and times are ignored (even a past date); opens now, closes a day later
+		before = now_datetime().replace(second=0, microsecond=0)
+		out = exams.allocate(
+			w.gk_paper, [w.ex3.employee], add_days(today(), -1), "10:00", "11:00", 3, 30, open_24_hours=1
+		)
+		check(len(out["created"]) == 1, "24-hour test allocated")
+		doc = frappe.get_doc("GK Test Allocation", out["created"][0])
+		ws, we = get_datetime(doc.window_start), get_datetime(doc.window_end)
+		check(doc.open_24_hours == 1 and ws >= before and ws <= now_datetime(), "24-hour test opens now")
+		check(we == add_to_date(ws, hours=24), "24-hour test closes 24 hours later")
+		check(doc.reminded_on, "no separate reminder for a test that is already open")
+		exams.cancel(doc.name, "test cleanup")  # later tests allocate to ex3 again
 
 
 def test_gk_attempt(w):
@@ -2135,6 +2235,11 @@ def test_gk_attempt(w):
 	with as_user(w.ex1.user):
 		expect_error(api.answer, name, 3, key[3], contains="locked")
 		check(api.state(name)["questions"][2]["locked"], "locked question shown as locked")
+		# question 4 is neither answered nor timed out: the test can't be submitted yet
+		expect_error(api.submit, name, contains="Still open: 4")
+	r4 = next(r for r in doc.answers if r.seq == 4)
+	frappe.db.set_value("GK Test Answer", r4.name, "shown_on", add_to_date(now_datetime(), seconds=-120))
+	with as_user(w.ex1.user):
 		res = api.submit(name)
 	marks = {r.seq: r.marks for r in doc.answers}
 	check(res["correct"] == 1 and res["incorrect"] == 1 and res["unanswered"] == 2, f"counts {res}")
@@ -2168,6 +2273,112 @@ def test_gk_attempt(w):
 	with as_user(w.ex1.user):
 		check("review" not in api.result(name), "review off")
 	set_setting("show_answer_review", 1)
+
+
+def _fail_test(w, key):
+	"""Allocate, start and submit a test with every answer wrong. Returns its name."""
+	from bb_performance_manager.api import exams as api
+
+	name = _allocate(w, (key,))["created"][0]
+	with as_user(w[key].user):
+		api.start(name)
+	doc = frappe.get_doc("GK Test Allocation", name)
+	with as_user(w[key].user):
+		for r in doc.answers:
+			api.answer(name, r.seq, next(x for x in "ABCD" if x != r.correct_option))
+		api.submit(name)
+	return name
+
+
+def test_gk_retest(w):
+	import datetime as dt
+
+	from bb_performance_manager.api import exams as api
+	from bb_performance_manager.services import exams
+
+	from bb_performance_manager.services import ranking
+	from bb_performance_manager.services.periods import MONTHLY, period_for
+
+	_gk_world(w)
+	set_setting("gk_wrong_answer_points", 0.5)
+	month = period_for(MONTHLY, today())
+	before = next(r for r in ranking.compute(month, [w.ex3.employee]))
+	failed = _fail_test(w, "ex3")
+	saved = frappe.db.get_value(
+		"GK Test Allocation", failed, ["result", "retest_due", "attempt_no", "incorrect", "penalty_points"], as_dict=True
+	)
+	check(saved.result == "Fail" and saved.retest_due == 1 and saved.attempt_no == 1, f"failed -> due {saved}")
+	check(saved.incorrect == 4 and saved.penalty_points == 2, f"4 wrong x 0.5 = 2 penalty points {saved}")
+	after = next(r for r in ranking.compute(month, [w.ex3.employee]))
+	check(
+		after.exam_points == before.exam_points + 2 and after.points == before.points + 2,
+		f"wrong answers added to Team Performance points {before.points} -> {after.points}",
+	)
+	check(
+		frappe.db.exists(
+			"EPMS Notification", {"recipient": w.mgr.user, "event": "exam_retest_due", "reference_name": failed}
+		),
+		"allocator told a retest is due",
+	)
+	with as_user(w.mgr.user):
+		due = api.allocations(retest_due=1)["rows"]
+		check(failed in [r.name for r in due], "retest-due filter lists it")
+		res = api.result(failed)
+		check(res["retest_due"] and res["can_schedule_retest"], "manager may schedule")
+	with as_user(w.ex3.user):
+		check(not api.result(failed)["can_schedule_retest"], "employee may not schedule")
+		expect_error(api.retest, failed, now_datetime().date(), "10:00", "11:00", exc=frappe.PermissionError)
+
+	now = now_datetime()
+	day = (now + dt.timedelta(days=1)).date()
+	with as_user(w.mgr.user):
+		expect_error(api.retest, failed, day, "11:00", "10:00", contains="after the start")
+		first = api.retest(failed, day, "10:00", "11:00")
+	re1 = frappe.get_doc("GK Test Allocation", first["name"])
+	orig = frappe.get_doc("GK Test Allocation", failed)
+	check(
+		re1.attempt_no == 2 and re1.retest_of == failed and re1.paper == orig.paper and re1.randomize == 1,
+		"retest linked, next attempt, same paper",
+	)
+	check(
+		re1.passing_marks == orig.passing_marks and re1.duration_minutes == orig.duration_minutes,
+		"retest keeps the pass mark and duration",
+	)
+	check(orig.retest == re1.name and not orig.retest_due, "no longer due once scheduled")
+	check(
+		frappe.db.exists("EPMS Notification", {"recipient": w.ex3.user, "event": "exam_retest", "reference_name": re1.name}),
+		"employee told about the retest",
+	)
+	with as_user(w.mgr.user):
+		expect_error(api.retest, failed, day, "12:00", "13:00", contains="already scheduled")
+		exams.cancel(re1.name, "Clash with class")
+	orig.reload()
+	check(orig.retest_due and not orig.retest, "cancelled retest is due again")
+
+	# a passed test needs no retest; a failed retest is due its own
+	with as_user(w.mgr.user):
+		second = api.retest(failed, now.date(), (now - dt.timedelta(minutes=5)).strftime("%H:%M:%S"), "23:59:00", duration_minutes=1)
+	re2 = second["name"]
+	with as_user(w.ex3.user):
+		api.start(re2)
+		doc = frappe.get_doc("GK Test Allocation", re2)
+		# one 1-mark question wrong, the rest right: still a pass
+		wrong_seq = next(r.seq for r in doc.answers if r.marks == 1)
+		for r in doc.answers:
+			bad = next(x for x in "ABCD" if x != r.correct_option)
+			api.answer(re2, r.seq, bad if r.seq == wrong_seq else r.correct_option)
+		res = api.submit(re2)
+		check(res["result"] == "Pass" and res["incorrect"] == 1, f"retest passed {res}")
+		check(not res["counts_in_ranking"] and res["penalty_points"] == 0, "retest wrong answers add no points")
+	check(not frappe.db.get_value("GK Test Allocation", re2, "retest_due"), "a pass is not due a retest")
+	final = next(r for r in ranking.compute(month, [w.ex3.employee]))
+	check(final.points == after.points, "retest marks not counted in Team Performance")
+	check(
+		exams.average_percentages(month, [final]).get(w.ex3.employee) == 0,
+		"GK average from the first attempt only (0%), not the retest",
+	)
+	with as_user(w.mgr.user):
+		expect_error(api.retest, re2, day, "10:00", "11:00", contains="Only a failed test")
 
 
 def test_gk_timing_and_scheduler(w):
@@ -2449,7 +2660,7 @@ TESTS = [
 	test_deadline_rule,
 	test_default_points_and_snapshot,
 	test_points_override,
-	test_record_requires_identifier_and_photo,
+	test_record_requires_identifier_and_audio,
 	test_record_flow_end_to_end,
 	test_duplicates,
 	test_record_permissions,
@@ -2481,6 +2692,7 @@ TESTS = [
 	test_gk_question_import,
 	test_gk_allocation,
 	test_gk_attempt,
+	test_gk_retest,
 	test_gk_timing_and_scheduler,
 	test_referral_submit,
 	test_referral_resume_and_privacy,

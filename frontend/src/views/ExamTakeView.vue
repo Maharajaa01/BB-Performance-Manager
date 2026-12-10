@@ -82,13 +82,20 @@ const secondsLeft = computed(() => Math.max(0, Math.round((deadlineAt - now.valu
 const questionLeft = computed(() => (questionEndsAt === null ? null : Math.max(0, Math.round((questionEndsAt - now.value) / 1000))))
 const answered = computed(() => state.value?.questions.filter((x) => x.selected_option).length ?? 0)
 const total = computed(() => state.value?.questions.length ?? 0)
+/** Questions still needing an answer: not answered and their own clock hasn't run out. */
+const pending = computed(() => state.value?.questions.filter((x) => !x.selected_option && !x.locked).map((x) => x.seq) ?? [])
+const canSubmit = computed(() => pending.value.length === 0)
 
 async function submit(auto = false) {
 	if (!auto) {
+		if (!canSubmit.value) {
+			toast.show(`Answer every question before submitting. Still open: ${pending.value.join(", ")}.`, "info")
+			return
+		}
 		const missing = total.value - answered.value
 		const ok = await confirm.ask({
 			title: "Submit your test?",
-			message: missing ? `${missing} ${missing === 1 ? "question is" : "questions are"} unanswered. You can't change answers after submitting.` : "You can't change answers after submitting.",
+			message: missing ? `${missing} ${missing === 1 ? "question's" : "questions'"} time ran out unanswered. You can't change answers after submitting.` : "You can't change answers after submitting.",
 			confirmLabel: "Submit test",
 		})
 		if (!ok) return
@@ -118,7 +125,11 @@ onMounted(async () => {
 			window.clearInterval(tick)
 			void submit(true)
 		}
-		if (q.value && !q.value.locked && questionLeft.value === 0) q.value.locked = true
+		if (q.value && !q.value.locked && questionLeft.value === 0) {
+			q.value.locked = true
+			const row = state.value?.questions.find((x) => x.seq === q.value?.seq)
+			if (row) row.locked = true
+		}
 	}, 500)
 	resync = window.setInterval(async () => {
 		try {
@@ -239,7 +250,10 @@ const OPTIONS = ["A", "B", "C", "D"] as const
 		<div class="flex items-center gap-3">
 			<AppButton variant="secondary" :disabled="q.seq <= 1" @click="show(q.seq - 1)">Previous</AppButton>
 			<AppButton v-if="q.seq < total" variant="secondary" @click="show(q.seq + 1)">Next</AppButton>
-			<AppButton class="ml-auto" @click="submit()">Submit Test</AppButton>
+			<AppButton class="ml-auto" :disabled="!canSubmit" :title="canSubmit ? undefined : 'Answer every question to submit'" @click="submit()">Submit Test</AppButton>
 		</div>
+		<p v-if="!canSubmit" class="text-right text-2xs font-semibold text-facade-500">
+			Answer all questions to submit • {{ pending.length }} left
+		</p>
 	</div>
 </template>

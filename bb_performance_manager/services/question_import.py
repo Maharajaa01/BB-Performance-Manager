@@ -2,12 +2,19 @@
 
 Flow
 ----
+0. The user picks the test name (GK Question Category) on the import page, or creates a new one
+   there with ``create_test_name()``. Every row of the file is then imported into that test and the
+   spreadsheet's Test Name column may be left empty. Without a chosen test, each row's Test Name
+   column is used and must name an existing test.
 1. ``template()`` builds the .xlsx to fill in (headers + one example row + an instructions sheet).
 2. ``preview(file)`` stores the upload privately, validates every row and returns the parsed
    rows and every error with its Excel row number. Nothing is created.
 3. ``commit(token)`` validates the stored file again and imports **only if there are no errors**,
    in one transaction, so a bad file never leaves half its questions behind. The stored file is
    deleted afterwards. Only the person who uploaded it may import it.
+4. The imported questions are added to the test's question paper (a GK Question Paper named after
+   the test name, created if missing), so they can be allocated straight away. Papers built by hand
+   are left untouched.
 """
 
 import io
@@ -17,27 +24,26 @@ from frappe import _
 from frappe.utils import cint, cstr, flt
 
 from bb_performance_manager import permissions
-from bb_performance_manager.constants import GK_QUESTION, Exam
+from bb_performance_manager.constants import GK_PAPER, GK_QUESTION, Exam
 
 COLUMNS = (
 	("question", "Question", True),
 	("question_type", "Question Type", False),
-	("category", "Category", True),
+	("category", "Test Name", False),  # required only when no test is chosen on the page
 	("difficulty", "Difficulty", False),
 	("option_a", "Option A", True),
 	("option_b", "Option B", True),
 	("option_c", "Option C", True),
 	("option_d", "Option D", True),
-	("correct_answer", "Correct Answer", True),
-	("explanation", "Explanation", False),
+	("correct_answer", "Correct Option", True),
 	("marks", "Marks", False),
 	("time_limit_seconds", "Time Limit (seconds)", False),
-	("is_active", "Active", False),
 )
 HEADERS = [label for _f, label, _r in COLUMNS]
 MAX_ROWS = 2000
 MAX_BYTES = 5 * 1024 * 1024
 FOLDER_TAG = "epms-question-import"
+TEMPLATE_EXAMPLE = "Which is the largest planet in our solar system?"
 
 
 # ---------------------------------------------------------------------------- template
@@ -54,7 +60,7 @@ def template() -> bytes:
 	example_category = frappe.db.get_value("GK Question Category", {}, "name") or "General Knowledge"
 	ws.append(
 		[
-			"Which is the largest planet in our solar system?",
+			TEMPLATE_EXAMPLE,
 			"Single Choice",
 			example_category,
 			"Easy",
@@ -63,27 +69,27 @@ def template() -> bytes:
 			"Saturn",
 			"Mars",
 			"B",
-			"Jupiter is more than twice as massive as all other planets combined.",
 			1,
 			60,
-			"Yes",
 		]
 	)
-	for i, width in enumerate((60, 14, 22, 11, 24, 24, 24, 24, 15, 50, 8, 18, 8), start=1):
+	for i, width in enumerate((60, 14, 22, 11, 24, 24, 24, 24, 15, 8, 18), start=1):
 		ws.column_dimensions[ws.cell(row=1, column=i).column_letter].width = width
 	help_ws = wb.create_sheet("How to fill")
 	for line in (
 		("Column", "Rules"),
 		("Question", "Required. The same question cannot appear twice (in the file or the bank)."),
 		("Question Type", "Single Choice (leave empty for Single Choice)."),
-		("Category", "Required. Must match an existing GK Question Category exactly."),
+		(
+			"Test Name",
+			"Optional when you choose the test name on the import page (every row then goes into it). "
+			"Otherwise required, and it must match an existing test name exactly.",
+		),
 		("Difficulty", "Easy, Medium or Hard (empty = Medium)."),
 		("Option A-D", "All four required, each different."),
-		("Correct Answer", "A, B, C or D."),
-		("Explanation", "Optional. Shown with results when answer review is on."),
+		("Correct Option", "A, B, C or D."),
 		("Marks", "Number above 0 (empty = 1)."),
 		("Time Limit (seconds)", "0 or empty uses the paper's or the default time per question."),
-		("Active", "Yes or No (empty = Yes)."),
 		("", "Delete the example row before importing."),
 	):
 		help_ws.append(list(line))
@@ -109,10 +115,10 @@ def _read(content: bytes) -> list[tuple[int, dict]]:
 	header = [cstr(h).strip().lower() for h in rows[0]]
 	index = {}
 	missing = []
-	for field, label, _required in COLUMNS:
+	for field, label, required in COLUMNS:
 		if label.lower() in header:
 			index[field] = header.index(label.lower())
-		else:
+		elif required:
 			missing.append(label)
 	if missing:
 		frappe.throw(_("These columns are missing: {0}. Use the template.").format(", ".join(missing)))
@@ -127,10 +133,62 @@ def _read(content: bytes) -> list[tuple[int, dict]]:
 	return out
 
 
-def _validate(parsed) -> tuple[list[dict], list[dict]]:
+# ---------------------------------------------------------------------------- test names
+def test_names() -> list[dict]:
+	"""Every test name (GK Question Category) with how many questions it already holds."""
+	permissions.require_management()
+	counts = {
+		r.category: r.n
+		for r in frappe.get_all(
+			GK_QUESTION, fields=["category", "count(name) as n"], group_by="category", order_by="category asc"
+		)
+	}
+	return [
+		{"name": n, "questions": counts.get(n, 0)}
+		for n in frappe.get_all("GK Question Category", pluck="name", order_by="name asc")
+	]
+
+
+def create_test_name(name: str, description: str | None = None) -> dict:
+	"""Create a test name from the import page. An existing name (any letter case) is returned as is."""
+	permissions.require_management()
+	name = " ".join(cstr(name).split())
+	if not name:
+		frappe.throw(_("Enter the test name."))
+	if len(name) > 140:
+		frappe.throw(_("Keep the test name under 140 characters."))
+	existing = _match_test_name(name)
+	if existing:
+		return {"name": existing, "created": False}
+	doc = frappe.get_doc(
+		{"doctype": "GK Question Category", "category_name": name, "description": cstr(description).strip()}
+	)
+	doc.flags.ignore_permissions = True  # management is checked above
+	doc.insert()
+	return {"name": doc.name, "created": True}
+
+
+def _match_test_name(name: str) -> str | None:
+	wanted = " ".join(cstr(name).split()).lower()
+	for n in frappe.get_all("GK Question Category", pluck="name"):
+		if " ".join(n.split()).lower() == wanted:
+			return n
+	return None
+
+
+def _chosen_test(category: str | None) -> str | None:
+	if not cstr(category).strip():
+		return None
+	name = _match_test_name(category)
+	if not name:
+		frappe.throw(_("The test name '{0}' does not exist. Create it first.").format(category))
+	return name
+
+
+def _validate(parsed, category: str | None = None) -> tuple[list[dict], list[dict]]:
 	from bb_performance_manager.services.exams import question_key
 
-	categories = set(frappe.get_all("GK Question Category", pluck="name"))
+	categories = {" ".join(n.split()).lower(): n for n in frappe.get_all("GK Question Category", pluck="name")}
 	clean, errors = [], []
 	seen = {}
 	for excel_row, rec in parsed:
@@ -140,23 +198,31 @@ def _validate(parsed) -> tuple[list[dict], list[dict]]:
 			row_errors.append({"row": excel_row, "column": column, "message": message})
 
 		q = {f: cstr(rec.get(f)).strip() for f, _l, _r in COLUMNS}
+		if category:
+			q["category"] = category  # the test chosen on the page wins over the column
 		for field, label, required in COLUMNS:
-			if required and not q[field]:
-				err(label, _("Required."))
+			if (required or field == "category") and not q[field]:
+				err(label, _("Required (or choose the test name on the import page)."))
 		q["question_type"] = q["question_type"] or "Single Choice"
 		if q["question_type"] not in Exam.QUESTION_TYPES:
 			err("Question Type", _("Only Single Choice is supported."))
-		if q["category"] and q["category"] not in categories:
-			err(
-				"Category",
-				_("No category named '{0}'. Create it first or fix the spelling.").format(q["category"]),
-			)
+		if q["category"] and not category:
+			match = categories.get(" ".join(q["category"].split()).lower())
+			if match:
+				q["category"] = match
+			else:
+				err(
+					"Test Name",
+					_("No test name '{0}'. Create it first or choose the test name on the import page.").format(
+						q["category"]
+					),
+				)
 		q["difficulty"] = (q["difficulty"] or "Medium").title()
 		if q["difficulty"] not in Exam.DIFFICULTIES:
 			err("Difficulty", _("Use Easy, Medium or Hard."))
 		answer = q["correct_answer"].upper().replace("OPTION", "").strip()
 		if q["correct_answer"] and answer not in Exam.OPTIONS:
-			err("Correct Answer", _("Use A, B, C or D."))
+			err("Correct Option", _("Use A, B, C or D."))
 		q["correct_answer"] = answer
 		options = [q[f"option_{x.lower()}"].lower() for x in Exam.OPTIONS if q[f"option_{x.lower()}"]]
 		if len(options) == 4 and len(set(options)) < 4:
@@ -170,14 +236,13 @@ def _validate(parsed) -> tuple[list[dict], list[dict]]:
 		q["time_limit_seconds"] = cint(raw_time) if cstr(raw_time).strip() else 0
 		if q["time_limit_seconds"] < 0:
 			err("Time Limit (seconds)", _("Cannot be negative."))
-		active = q["is_active"].lower()
-		if active not in ("", "yes", "no", "1", "0", "true", "false"):
-			err("Active", _("Use Yes or No."))
-		q["is_active"] = 0 if active in ("no", "0", "false") else 1
+		q["is_active"] = 1  # imported questions are always active
 
 		if q["question"]:
 			key = question_key(q["question"])
-			if key in seen:
+			if key == question_key(TEMPLATE_EXAMPLE):
+				err("Question", _("This is the template's example row. Delete it before importing."))
+			elif key in seen:
 				err("Question", _("Same question as row {0}.").format(seen[key]))
 			else:
 				seen[key] = excel_row
@@ -190,9 +255,15 @@ def _validate(parsed) -> tuple[list[dict], list[dict]]:
 	return clean, errors
 
 
-def _summary(clean, errors) -> dict:
+def _summary(clean, errors, category: str | None = None) -> dict:
 	bad_rows = {e["row"] for e in errors}
+	missing_tests = sorted(
+		{q["category"] for q in clean if q["category"]}
+		- set(frappe.get_all("GK Question Category", pluck="name"))
+	)
 	return {
+		"category": category,
+		"missing_test_names": missing_tests,
 		"rows": clean,
 		"errors": errors,
 		"total": len(clean),
@@ -203,13 +274,14 @@ def _summary(clean, errors) -> dict:
 
 
 # ---------------------------------------------------------------------------- preview / commit
-def preview(filename: str, content: bytes) -> dict:
+def preview(filename: str, content: bytes, category: str | None = None) -> dict:
 	permissions.require_management()
+	category = _chosen_test(category)
 	if not (filename or "").lower().endswith(".xlsx"):
 		frappe.throw(_("Upload the .xlsx template."))
 	if len(content or b"") > MAX_BYTES:
 		frappe.throw(_("The file is larger than 5 MB."))
-	clean, errors = _validate(_read(content))
+	clean, errors = _validate(_read(content), category)
 	f = frappe.get_doc(
 		{
 			"doctype": "File",
@@ -220,7 +292,17 @@ def preview(filename: str, content: bytes) -> dict:
 	)
 	f.flags.ignore_permissions = True
 	f.insert()
-	out = _summary(clean, errors)
+	out = _summary(clean, errors, category)
+	out["token"] = f.name
+	return out
+
+
+def revalidate(token: str, category: str | None = None) -> dict:
+	"""Check the uploaded file again, e.g. after choosing or creating a test name. Creates nothing."""
+	f = _stored(token)
+	category = _chosen_test(category)
+	clean, errors = _validate(_read(f.get_content()), category)
+	out = _summary(clean, errors, category)
 	out["token"] = f.name
 	return out
 
@@ -233,23 +315,93 @@ def _stored(token: str):
 	return frappe.get_doc("File", f.name)
 
 
-def commit(token: str) -> dict:
+def commit(token: str, category: str | None = None) -> dict:
 	f = _stored(token)
-	clean, errors = _validate(_read(f.get_content()))
+	category = _chosen_test(category)
+	clean, errors = _validate(_read(f.get_content()), category)
 	if errors or not clean:
-		out = _summary(clean, errors)
+		out = _summary(clean, errors, category)
 		out["imported"] = 0
 		out["message"] = _("Nothing was imported. Fix the {0} rows with errors and upload again.").format(
 			out["invalid"]
 		)
 		return out
 	created = []
+	by_test: dict[str, list[str]] = {}
 	for q in clean:
 		doc = frappe.get_doc({"doctype": GK_QUESTION, **{k: v for k, v in q.items() if k != "row"}})
 		doc.insert()
 		created.append(doc.name)
+		by_test.setdefault(doc.category, []).append(doc.name)
+	papers = [add_to_test_paper(test, names) for test, names in by_test.items()]
 	frappe.delete_doc("File", f.name, ignore_permissions=True)
-	return {"imported": len(created), "questions": created, "errors": [], "can_import": False}
+	return {
+		"imported": len(created),
+		"questions": created,
+		"category": category,
+		"papers": papers,
+		"errors": [],
+		"can_import": False,
+	}
+
+
+# ---------------------------------------------------------------------------- question papers
+def _test_paper_name(category: str) -> str:
+	"""The paper that holds a test's imported questions: named after the test, unless that name is
+	taken by a paper of another test."""
+	other = frappe.db.get_value(GK_PAPER, category, "category")
+	if other is None or other == category:
+		return category
+	return f"{category} (Imported)"
+
+
+def add_to_test_paper(category: str, questions: list[str]) -> dict:
+	"""Append ``questions`` to the test's paper (see ``_test_paper_name``), creating it if needed.
+	Questions already in that paper are skipped. Returns {name, created, added}."""
+	name = _test_paper_name(category)
+	exists = frappe.db.exists(GK_PAPER, name)
+	paper = (
+		frappe.get_doc(GK_PAPER, name)
+		if exists
+		else frappe.get_doc({"doctype": GK_PAPER, "paper_name": name, "category": category, "is_active": 1})
+	)
+	have = {r.question for r in paper.questions}
+	added = [q for q in questions if q not in have]
+	for q in added:
+		paper.append("questions", {"question": q})
+	if added:
+		paper.flags.ignore_permissions = True  # management is checked by the caller
+		paper.save() if exists else paper.insert()
+	return {"name": paper.name, "created": not exists and bool(added), "added": len(added)}
+
+
+def papers_for_unassigned_questions(dry_run: bool = False) -> list[dict]:
+	"""Repair: for every test name that has active questions but no question paper at all, create its
+	paper from those questions. Tests that already have papers (built by hand) are only reported.
+	The template's example question is never added."""
+	from bb_performance_manager.services.exams import question_key
+
+	example = question_key(TEMPLATE_EXAMPLE)
+	in_a_paper = set(frappe.get_all("GK Question Paper Item", pluck="question", distinct=True))
+	with_papers = set(frappe.get_all(GK_PAPER, pluck="category", distinct=True))
+	loose: dict[str, list[str]] = {}
+	for q in frappe.get_all(
+		GK_QUESTION,
+		filters={"is_active": 1},
+		fields=["name", "category", "question_key"],
+		order_by="creation asc",
+	):
+		if q.name not in in_a_paper and q.category and q.question_key != example:
+			loose.setdefault(q.category, []).append(q.name)
+	out = []
+	for category, names in loose.items():
+		if category in with_papers:
+			out.append({"category": category, "skipped": names, "reason": "test already has papers"})
+		elif dry_run:
+			out.append({"category": category, "would_add": names})
+		else:
+			out.append({"category": category, **add_to_test_paper(category, names)})
+	return out
 
 
 def error_report(errors) -> bytes:

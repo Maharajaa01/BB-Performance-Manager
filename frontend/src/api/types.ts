@@ -27,12 +27,17 @@ export interface Person {
 }
 
 export interface Standing extends Person {
+	/** mistake points plus GK test points */
 	points: number
 	mistakes: number
+	/** part of points from wrong GK answers (first attempts only) */
+	exam_points?: number
 	rank: number | null
 	ranked: boolean
 	is_winner: boolean
 	wins: number
+	/** academy-wide rank, present when the board is filtered to one designation */
+	overall_rank?: number | null
 }
 
 export type RankStatus = "Live" | "Provisional" | "Final" | "Not ranked"
@@ -53,6 +58,10 @@ export interface Leaderboard {
 	rows: Standing[]
 	total: number
 	departments: string[]
+	/** designations that can be chosen for this period */
+	designations: string[]
+	/** the designation the podium and ranks are for; null = whole academy */
+	designation: string | null
 }
 
 export interface WinnerGroup {
@@ -105,6 +114,7 @@ export interface Mistake {
 	identified_by: string | null
 	identified_by_name: string | null
 	proof_photo: string | null
+	explanation_audio: string | null
 	acknowledgement_audio: string | null
 	recorded_by: string
 	recorded_by_name?: string
@@ -211,6 +221,8 @@ export interface ExamListRow {
 	paper: string
 	employee: string
 	employee_name: string
+	employee_image?: string | null
+	department?: string | null
 	status: "Scheduled" | "In Progress" | "Submitted" | "Missed" | "Cancelled"
 	window_start: string
 	window_end: string
@@ -224,6 +236,15 @@ export interface ExamListRow {
 	marks_obtained?: number
 	percentage?: number
 	result?: "Pass" | "Fail"
+	/** 1 for the first test; a retest counts up from the test it repeats */
+	attempt_no: number
+	retest_of: string | null
+	/** failed and no retest scheduled yet */
+	retest_due?: 0 | 1
+	retest?: string | null
+	/** status of the scheduled retest (Pass / Fail once submitted) */
+	retest_status?: string
+	retest_window_start?: string
 }
 
 export interface ExamState {
@@ -264,6 +285,21 @@ export interface ExamResult {
 	submit_reason: string | null
 	visible: boolean
 	message?: string
+	/** only while the test is Scheduled / In Progress */
+	window_start?: string
+	window_end?: string
+	/** still Scheduled but its window has closed (about to be Missed) */
+	window_closed?: boolean
+	/** the viewer's own test is open now: the page sends them to take it */
+	can_start?: boolean
+	attempt_no: number
+	retest_of: string | null
+	/** false for a retest: its marks and wrong answers do not count in Team Performance */
+	counts_in_ranking: boolean
+	penalty_points?: number
+	retest_due?: boolean
+	can_schedule_retest?: boolean
+	retest?: { name: string; status: string; window_start: string; window_end: string } | null
 	total_questions?: number
 	attempted?: number
 	correct?: number
@@ -296,7 +332,18 @@ export interface ImportPreview {
 	can_import: boolean
 	token?: string
 	imported?: number
+	/** Question papers the imported questions were added to (named after the test name). */
+	papers?: { name: string; created: boolean; added: number }[]
 	message?: string
+	/** The test name chosen on the page; every row goes into it. */
+	category?: string | null
+	/** Test names the file uses that do not exist yet. */
+	missing_test_names?: string[]
+}
+
+export interface TestName {
+	name: string
+	questions: number
 }
 
 export interface Referral {
@@ -337,6 +384,7 @@ export interface MiniStanding {
 	of: number
 	points: number
 	mistakes: number
+	exam_points?: number
 	is_winner: boolean
 	winners_count: number
 	podium: (Person & { points: number; mistakes: number; rank: number })[]
@@ -346,10 +394,14 @@ export interface EmployeeDashboard {
 	employee: { name: string; employee_name: string; image: string | null; department: string | null; designation: string | null }
 	kpi: MiniStanding | null
 	star: MiniStanding | null
-	month: { period: PeriodInfo; mistakes: number; points: number }
+	month: { period: PeriodInfo; mistakes: number; points: number; exam_points: number }
 	pending_acknowledgements: { count: number; rows: Pick<Mistake, "name" | "mistake" | "mistake_title" | "category" | "points" | "mistake_date" | "acknowledgement_deadline">[] }
 	worklists: { due_today: number; pending: number; sent_back: number; completed_this_month: number }
-	exams: Pick<ExamListRow, "name" | "paper" | "status" | "window_start" | "window_end" | "duration_minutes" | "total_marks">[]
+	/** open and upcoming tests; can_start is decided on the server clock */
+	exams: (Pick<
+		ExamListRow,
+		"name" | "paper" | "status" | "window_start" | "window_end" | "duration_minutes" | "total_questions" | "total_marks" | "attempt_no"
+	> & { deadline: string | null; can_start: boolean })[]
 	meetings_to_acknowledge: number
 	referrals: Record<string, number>
 	notifications: { rows: Notice[]; unread: number }
@@ -369,6 +421,8 @@ export interface ManagementDashboard {
 		overdue_meetings: number
 		pending_verification: number
 		upcoming_tests: number
+		/** failed GK tests still waiting for a retest to be scheduled */
+		retest_due: number
 	}
 	departments: { department: string; mistakes: number; points: number; employees: number }[]
 	categories: { category: string; mistakes: number; points: number }[]

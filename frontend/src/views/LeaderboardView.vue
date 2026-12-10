@@ -36,6 +36,7 @@ const more = ref(false)
 const error = ref("")
 const search = ref(String(route.query.q || ""))
 const department = ref(String(route.query.dept || ""))
+const designation = ref(String(route.query.desig || ""))
 const years = ref<number[]>([])
 const PAGE = 25
 
@@ -47,6 +48,7 @@ function args(start = 0) {
 		date: route.query.date,
 		search: search.value.trim() || undefined,
 		department: department.value || undefined,
+		designation: designation.value || undefined,
 		limit: PAGE,
 		start,
 	}
@@ -89,18 +91,25 @@ rankingYears()
 	.then((y) => (years.value = y))
 	.catch(() => undefined)
 
+// Who is the star within one designation: re-ranks the podium, so it reloads at once.
+watch(designation, () => {
+	router.replace({ query: { ...route.query, desig: designation.value || undefined } })
+	load()
+})
+
 function setType(t: string) {
-	router.replace({ query: { type: t } })
+	router.replace({ query: { type: t, desig: designation.value || undefined } })
 }
 function goTo(p: { start: string } | null) {
 	if (!p) return
 	const [y, m] = p.start.split("-")
-	router.replace({ query: type.value === "Monthly" ? { type: "Monthly", year: y, month: String(Number(m)) } : { type: "Weekly", date: p.start } })
+	const desig = designation.value || undefined
+	router.replace({ query: type.value === "Monthly" ? { type: "Monthly", year: y, month: String(Number(m)), desig } : { type: "Weekly", date: p.start, desig } })
 }
 const selYear = computed(() => Number(board.value?.period.start.slice(0, 4)) || new Date().getFullYear())
 const selMonth = computed(() => Number(board.value?.period.start.slice(5, 7)) || new Date().getMonth() + 1)
 function pick(year: number, month: number) {
-	router.replace({ query: { type: "Monthly", year: String(year), month: String(month) } })
+	router.replace({ query: { type: "Monthly", year: String(year), month: String(month), desig: designation.value || undefined } })
 }
 
 const statusLine = computed(() => {
@@ -169,6 +178,17 @@ watch([type, winYear], loadHistory, { immediate: true })
 				<AppButton v-if="route.query.year || route.query.date" variant="ghost" size="sm" @click="setType(type)">
 					{{ type === "Monthly" ? "Current Month" : "Current Week" }}
 				</AppButton>
+				<label class="sr-only" for="lb-desig">Designation</label>
+				<select
+					id="lb-desig"
+					v-model="designation"
+					class="field w-auto max-w-[16rem] py-1.5 pr-8 text-xs font-semibold sm:ml-auto"
+					:class="designation ? 'ring-2 ring-amber-300 bg-amber-50/60' : ''"
+				>
+					<option value="">All designations</option>
+					<option v-if="designation && !board?.designations.includes(designation)" :value="designation">{{ designation }}</option>
+					<option v-for="d in board?.designations ?? []" :key="d" :value="d">{{ d }}</option>
+				</select>
 			</div>
 		</header>
 
@@ -183,12 +203,15 @@ watch([type, winYear], loadHistory, { immediate: true })
 			<section aria-labelledby="podium-title" class="panel relative overflow-hidden bg-gradient-to-b from-white via-indigo-50/20 to-white px-4 pb-8 pt-6 sm:px-8 shadow-card ring-1 ring-slate-200/80">
 				<div class="mb-6 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-slate-100 pb-4">
 					<div class="flex items-center gap-2.5">
-						<h2 id="podium-title" class="text-base font-bold text-facade-800">{{ board.period.label }} Podium</h2>
+						<h2 id="podium-title" class="text-base font-bold text-facade-800">
+							{{ board.period.label }} Podium<template v-if="board.designation"> <span class="text-amber-700">• {{ board.designation }}</span></template>
+						</h2>
 						<StatusPill :status="board.status" />
 					</div>
 					<p class="text-2xs text-facade-500">{{ statusLine }}</p>
 				</div>
 				<EmptyState v-if="board.status === 'Not ranked'" title="No ranking for this period" body="This period ended before the academy started recording mistakes here." />
+				<EmptyState v-else-if="board.designation && !board.podium.length" :title="`No one ranked as ${board.designation}`" body="Nobody with this designation was ranked in this period." />
 				<div v-else class="mx-auto max-w-xl">
 					<Podium :podium="board.podium" :winners-count="board.winners_count" :replay-key="board.period.key" @open="open" />
 				</div>
@@ -237,7 +260,9 @@ watch([type, winYear], loadHistory, { immediate: true })
 						{{ board.me.ranked ? (board.me.is_winner ? "🎉 You're in first place!" : `You're currently ranked ${ordinal(board.me.rank)} of ${board.summary.ranked}`) : "You're not ranked this period" }}
 					</p>
 					<p class="mt-0.5 text-xs text-facade-600">
-						{{ plural(board.me.mistakes, "mistake") }}, {{ fmtPoints(board.me.points) }} penalty {{ board.me.points === 1 ? "point" : "points" }}<template v-if="board.me.wins">,
+						{{ plural(board.me.mistakes, "mistake") }}, {{ fmtPoints(board.me.points) }} penalty {{ board.me.points === 1 ? "point" : "points" }}<template v-if="board.me.exam_points">
+							(incl. {{ fmtPoints(board.me.exam_points) }} from GK tests)</template
+						><template v-if="board.me.wins">,
 							{{ plural(board.me.wins, type === "Monthly" ? "monthly win" : "weekly win") }} so far</template>
 					</p>
 				</div>
@@ -306,7 +331,11 @@ watch([type, winYear], loadHistory, { immediate: true })
 									<PersonPhoto :src="r.image" :name="r.employee_name" :size="36" />
 									<span class="min-w-0">
 										<span class="block truncate text-sm font-bold text-facade-800">{{ r.employee_name }}</span>
-										<span class="block truncate text-2xs text-facade-500">{{ r.employee }}<template v-if="r.department"> • {{ r.department }}</template></span>
+										<span class="block truncate text-2xs text-facade-500"
+										>{{ r.employee }}<template v-if="r.designation && !board.designation"> • {{ r.designation }}</template
+										><template v-if="r.department"> • {{ r.department }}</template
+										><template v-if="r.overall_rank"> • #{{ r.overall_rank }} overall</template></span
+									>
 									</span>
 								</span>
 								<span class="text-right text-xs text-facade-500 sm:hidden">

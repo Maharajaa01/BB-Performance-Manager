@@ -1,16 +1,20 @@
 <script setup lang="ts">
-import { Search } from "lucide-vue-next"
+import { ChevronRight, Search } from "lucide-vue-next"
 import { computed, ref } from "vue"
 
 import { mistakeOptions, recordMistake } from "@/api/epms"
 import type { Mistake, MistakeOptions } from "@/api/types"
 import AppButton from "@/components/ui/AppButton.vue"
 import AudioField from "@/components/ui/AudioField.vue"
+import MistakeTypePicker from "@/components/mistakes/MistakeTypePicker.vue"
 import PersonPhoto from "@/components/ui/PersonPhoto.vue"
 import PhotoField from "@/components/ui/PhotoField.vue"
+import { ACK_MAX_SECONDS, EXPLANATION_MAX_SECONDS } from "@/lib/acknowledgement"
 import { points as fmtPoints } from "@/lib/format"
 import { requestId } from "@/lib/useLoad"
 import { useToast } from "@/stores/toast"
+
+import { splitDescription } from "./mistakeLabel"
 
 const props = defineProps<{ employee?: string }>()
 const emit = defineEmits<{ saved: [m: Mistake] }>()
@@ -34,6 +38,7 @@ const form = ref({
 })
 const who = ref("")
 const photo = ref<File | null>(null)
+const explanationAudio = ref<File | null>(null)
 const ackAudio = ref<File | null>(null)
 const busy = ref(false)
 let rid = requestId()
@@ -49,47 +54,17 @@ const category = ref("")
 function onCategoryChange() {
 	if (master.value && category.value && master.value.category !== category.value) clearMistake()
 }
-const mistakeQuery = ref("")
-const mistakeOpen = ref(false)
-let mistakeBlurTimer: ReturnType<typeof setTimeout> | undefined
-function openMistakes() {
-	clearTimeout(mistakeBlurTimer)
-	mistakeOpen.value = true
-}
-function closeMistakesSoon() {
-	mistakeBlurTimer = setTimeout(() => (mistakeOpen.value = false), 150)
-}
-const filteredMistakes = computed(() => {
-	const q = mistakeQuery.value.trim().toLowerCase()
-	const all = opts.value?.mistakes ?? []
-	const list = category.value ? all.filter((m) => m.category === category.value) : all
-	return q
-		? list.filter(
-				(m) =>
-					(m.mistake_name && m.mistake_name.toLowerCase().includes(q)) ||
-					m.name.toLowerCase().includes(q) ||
-					(m.description && m.description.toLowerCase().includes(q)),
-			)
-		: list
-})
+const pickerOpen = ref(false)
 const master = computed(() => opts.value?.mistakes.find((m) => m.name === form.value.mistake))
+const masterLabel = computed(() => splitDescription(master.value?.description))
 
 function selectMistake(m: NonNullable<MistakeOptions>["mistakes"][number]) {
 	form.value.mistake = m.name
 	category.value = m.category
-	mistakeQuery.value = ""
-	mistakeOpen.value = false
 }
 
 function clearMistake() {
 	form.value.mistake = ""
-	mistakeQuery.value = ""
-}
-
-function onMistakeSearchEnter() {
-	if (filteredMistakes.value.length === 1) {
-		selectMistake(filteredMistakes.value[0])
-	}
 }
 
 function onStaffSearchEnter() {
@@ -107,13 +82,13 @@ const problems = computed(() => {
 	if (!f.date) p.push("Enter the occurrence date.")
 	if (!f.time) p.push("Enter the time.")
 	if (!f.identifiedBy) p.push("Choose who identified the mistake.")
-	if (!photo.value) p.push("Take a photo as proof.")
+	if (!explanationAudio.value) p.push("Record the mistake explanation audio.")
 	if (!ackAudio.value) p.push("Record the staff member's acknowledgement audio.")
 	return p
 })
 
 async function save() {
-	if (problems.value.length || !photo.value || !ackAudio.value) return
+	if (problems.value.length || !explanationAudio.value || !ackAudio.value) return
 	busy.value = true
 	const f = form.value
 	try {
@@ -127,6 +102,7 @@ async function save() {
 				request_id: rid,
 			},
 			photo.value,
+			explanationAudio.value,
 			ackAudio.value,
 		).promise
 		rid = requestId()
@@ -180,58 +156,43 @@ async function save() {
 		</div>
 
 		<div>
-			<label class="label" for="rm-mistake">Mistake Type</label>
-
-			<div v-if="master" class="flex items-center gap-3.5 rounded-xl bg-slate-50 p-3 ring-1 ring-inset ring-slate-200">
-				<div class="min-w-0 flex-1">
-					<div class="flex items-center gap-2">
-						<span class="block truncate text-sm font-bold text-facade-800">{{ master.mistake_name || master.name }}</span>
-						<span class="inline-flex shrink-0 items-center rounded-md bg-rose-50 px-2 py-0.5 text-2xs font-bold text-rose-700 ring-1 ring-rose-200">
+			<p id="rm-mistake-label" class="label">Mistake Type</p>
+			<button
+				type="button"
+				aria-labelledby="rm-mistake-label"
+				class="flex w-full items-center gap-3.5 rounded-xl p-3 text-left ring-1 ring-inset transition-colors"
+				:class="master ? 'bg-slate-50 ring-slate-200 hover:bg-slate-100' : 'bg-white ring-slate-300 hover:bg-slate-50'"
+				:disabled="!opts"
+				@click="pickerOpen = true"
+			>
+				<template v-if="master">
+					<span class="flex h-7 w-9 shrink-0 items-center justify-center self-start rounded-md bg-white text-xs font-bold tabular-nums text-facade-700 ring-1 ring-slate-200">
+						{{ masterLabel.no ?? "–" }}
+					</span>
+					<span class="min-w-0 flex-1">
+						<span v-if="masterLabel.label" class="block break-words text-sm font-bold leading-7 text-facade-800">{{ masterLabel.label }}</span>
+						<span class="block whitespace-normal break-words text-sm leading-relaxed text-facade-600">{{ master.mistake_name || master.name }}</span>
+						<span class="mt-1.5 inline-flex items-center rounded-md bg-rose-50 px-2 py-0.5 text-2xs font-bold text-rose-700 ring-1 ring-rose-200">
 							{{ fmtPoints(master.default_points) }} {{ master.default_points === 1 ? "pt" : "pts" }}
 						</span>
-					</div>
-					<span v-if="master.description" class="mt-0.5 block truncate text-2xs text-facade-500">{{ master.description }}</span>
-				</div>
-				<AppButton variant="ghost" size="sm" type="button" @click="clearMistake">Change</AppButton>
-			</div>
-			<template v-else>
-				<div class="relative">
-					<Search class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-					<input
-						id="rm-mistake"
-						v-model="mistakeQuery"
-						type="search"
-						class="field pl-9"
-						placeholder="Search mistake type by name, code, or keyword..."
-						@focus="openMistakes"
-						@click="openMistakes"
-						@input="openMistakes"
-						@blur="closeMistakesSoon"
-						@keydown.enter.prevent="onMistakeSearchEnter"
-						@keydown.esc="mistakeOpen = false"
-					/>
-				</div>
-				<ul v-if="mistakeOpen" @mousedown.prevent class="mt-2 max-h-52 divide-y divide-slate-100 overflow-y-auto rounded-xl bg-white shadow-xs ring-1 ring-inset ring-slate-200">
-					<li v-for="m in filteredMistakes" :key="m.name">
-						<button
-							type="button"
-							class="flex w-full items-center justify-between gap-3 px-3.5 py-2.5 text-left transition-colors hover:bg-slate-50"
-							@click="selectMistake(m)"
-						>
-							<div class="min-w-0 flex-1">
-								<span class="block truncate text-sm font-semibold text-facade-800">{{ m.mistake_name || m.name }}</span>
-								<span v-if="m.description" class="mt-0.5 block truncate text-2xs text-facade-500">{{ m.description }}</span>
-							</div>
-							<span class="shrink-0 rounded-md bg-rose-50 px-2 py-0.5 text-xs font-bold text-rose-700 ring-1 ring-rose-200">
-								{{ fmtPoints(m.default_points) }} {{ m.default_points === 1 ? "pt" : "pts" }}
-							</span>
-						</button>
-					</li>
-					<li v-if="opts && !filteredMistakes.length" class="px-4 py-3 text-sm text-facade-500">
-						{{ (opts?.mistakes.length ?? 0) === 0 ? "No mistake types exist yet. Configure them in ERP Mistake Master." : category && !mistakeQuery.trim() ? "No mistake types in this category." : "No mistake types match your search." }}
-					</li>
-				</ul>
-			</template>
+					</span>
+				</template>
+				<span v-else class="flex min-w-0 flex-1 items-center gap-2 text-sm text-slate-400">
+					<Search class="h-4 w-4 shrink-0" />
+					{{ opts ? "Tap to select mistake type..." : "Loading mistake types..." }}
+				</span>
+				<span v-if="master" class="shrink-0 self-start pt-1 text-xs font-semibold text-facade-600">Change</span>
+				<ChevronRight v-else class="h-4 w-4 shrink-0 text-slate-400" />
+			</button>
+			<MistakeTypePicker
+				v-model:category="category"
+				:open="pickerOpen"
+				:mistakes="opts?.mistakes ?? []"
+				:categories="opts?.categories ?? []"
+				:selected="form.mistake"
+				@select="selectMistake"
+				@close="pickerOpen = false"
+			/>
 		</div>
 
 		<div class="grid grid-cols-2 gap-4">
@@ -248,8 +209,9 @@ async function save() {
 			<p v-if="opts && !opts.identifiers.length" class="mt-1 text-xs text-amber-700">No staff to choose yet. Pick the Posting Staff designations in Performance Management Settings.</p>
 		</div>
 
-		<PhotoField v-model="photo" label="Photo Proof" />
-		<AudioField v-model="ackAudio" label="Acknowledgement Audio" hint="Record the staff member who made the mistake accepting it in their own voice." />
+		<PhotoField v-model="photo" label="Photo Proof (optional)" />
+		<AudioField v-model="explanationAudio" :max-seconds="EXPLANATION_MAX_SECONDS" label="Mistake Explanation Audio" hint="Explain what happened in your own voice." />
+		<AudioField v-model="ackAudio" :max-seconds="ACK_MAX_SECONDS" label="Acknowledgement Audio" hint="Record the staff member who made the mistake accepting it in their own voice." />
 
 		<div v-if="master" class="rounded-xl bg-slate-50 p-4 ring-1 ring-slate-200">
 			<p class="text-xs text-facade-700">Standard penalty: <span class="font-bold text-facade-900">{{ fmtPoints(master.default_points) }}</span> {{ master.default_points === 1 ? "point" : "points" }}.</p>

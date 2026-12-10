@@ -8,6 +8,7 @@ import {
 	Gavel,
 	Home,
 	ListChecks,
+	RotateCcw,
 	MoreHorizontal,
 	Trophy,
 	UserPlus,
@@ -56,6 +57,7 @@ export function navFor(roles: Roles, isEmployee: boolean): NavGroup[] {
 			{ key: "team-meetings", label: "Meetings", to: "/team/meetings", icon: Users },
 			{ key: "team-verify", label: "Verify worklists", to: "/team/verify", icon: ClipboardCheck },
 			{ key: "team-exams", label: "GK tests", to: "/team/exams", icon: BookOpenCheck },
+			{ key: "team-failed-tests", label: "Failed tests", to: "/team/failed-tests", icon: RotateCcw },
 			{ key: "team-questions", label: "Question import", to: "/team/questions", icon: FileSpreadsheet },
 		)
 	}
@@ -64,13 +66,18 @@ export function navFor(roles: Roles, isEmployee: boolean): NavGroup[] {
 	return groups
 }
 
-/** Bottom tab bar on phones: the four most-used places, plus More. */
+/** Bottom tab bar on phones: the most-used places, plus More. */
 export function tabsFor(roles: Roles, isEmployee: boolean): NavItem[] {
 	const tabs: NavItem[] = [
 		{ key: "home", label: "Home", to: "/", icon: Home },
 		{ key: "leaderboard", label: "Rankings", to: "/leaderboard", icon: Trophy },
 	]
-	if (isEmployee) tabs.push({ key: "worklists", label: "Worklists", to: "/worklists", icon: ListChecks })
+	if (isEmployee) {
+		tabs.push(
+			{ key: "worklists", label: "Worklists", to: "/worklists", icon: ListChecks },
+			{ key: "exams", label: "GK Tests", to: "/exams", icon: BookOpenCheck },
+		)
+	}
 	if (roles.management) tabs.push({ key: "team-mistakes", label: "Team", to: "/team/mistakes", icon: ClipboardList })
 	else if (isEmployee) tabs.push({ key: "mistakes", label: "Mistakes", to: "/mistakes", icon: AlertTriangle })
 	tabs.push({ key: "more", label: "More", to: "/more", icon: MoreHorizontal })

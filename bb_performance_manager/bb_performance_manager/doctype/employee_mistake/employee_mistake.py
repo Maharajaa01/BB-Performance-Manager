@@ -55,6 +55,7 @@ WORKFLOW_FIELDS = (
 	"points_overridden",
 	"override_reason",
 	"proof_photo",
+	"explanation_audio",
 	"acknowledgement_audio",
 )
 
@@ -131,7 +132,7 @@ class EmployeeMistake(Document):
 			self.points_overridden = 1
 
 		if not automatic and not self.flags.epms_service:
-			frappe.throw(_("Record mistakes from the Performance app, which takes the photo and the acknowledgement audio."))
+			frappe.throw(_("Record mistakes from the Performance app, which takes the explanation and acknowledgement audio."))
 		if not automatic and not self.identified_by:
 			frappe.throw(_("Choose who identified the mistake."))
 		if self.identified_by and not frappe.db.exists("Employee", {"name": self.identified_by, "status": "Active"}):

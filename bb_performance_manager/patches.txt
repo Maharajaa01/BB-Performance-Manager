@@ -7,3 +7,4 @@
 bb_performance_manager.patches.delete_worklist_master_employee
 bb_performance_manager.patches.backfill_employee_mistake_title
 bb_performance_manager.patches.rename_long_mistake_masters
+bb_performance_manager.patches.create_papers_for_imported_questions

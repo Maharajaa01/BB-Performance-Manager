@@ -7,6 +7,7 @@ import {
 	ChevronRight,
 	Clock,
 	ListChecks,
+	PlayCircle,
 	RotateCcw,
 	Sparkles,
 	UserPlus,
@@ -18,7 +19,7 @@ import { employeeDashboard } from "@/api/epms"
 import EmptyState from "@/components/ui/EmptyState.vue"
 import ErrorState from "@/components/ui/ErrorState.vue"
 import SkeletonBlock from "@/components/ui/SkeletonBlock.vue"
-import { dateTime, deadline, parse, plural, points as fmtPoints, relative } from "@/lib/format"
+import { dateTime, deadline, plural, points as fmtPoints, relative } from "@/lib/format"
 import { useLoad } from "@/lib/useLoad"
 import { useSession } from "@/stores/session"
 
@@ -100,13 +101,13 @@ const todo = computed(() => {
 			badgeBg: "bg-sky-50 ring-1 ring-sky-200/80",
 			badgeText: "text-sky-600",
 		})
-	for (const t of d.exams.filter((e) => e.status === "In Progress" || new Date() >= (parse(e.window_start) ?? new Date())))
+	for (const t of d.exams.filter((e) => e.can_start))
 		items.push({
 			key: t.name,
 			icon: BookOpenCheck,
-			title: `GK test open: ${t.paper}`,
-			detail: `Closes ${dateTime(t.window_end)}`,
-			to: "/exams",
+			title: t.status === "In Progress" ? `Finish GK test: ${t.paper}` : `GK test open: ${t.paper}`,
+			detail: t.status === "In Progress" ? `Submit by ${dateTime(t.deadline)}` : `Closes ${dateTime(t.window_end)}`,
+			to: `/exams/${t.name}/take`,
 			urgent: true,
 			badgeBg: "bg-violet-50 ring-1 ring-violet-200/80",
 			badgeText: "text-violet-600",
@@ -114,9 +115,8 @@ const todo = computed(() => {
 	return items
 })
 
-const upcomingTests = computed(() =>
-	(data.value?.exams ?? []).filter((e) => e.status === "Scheduled" && new Date() < (parse(e.window_start) ?? new Date())),
-)
+const openTests = computed(() => (data.value?.exams ?? []).filter((e) => e.can_start))
+const upcomingTests = computed(() => (data.value?.exams ?? []).filter((e) => !e.can_start))
 const referralTotal = computed(() => Object.values(data.value?.referrals ?? {}).reduce((a, b) => a + b, 0))
 </script>
 
@@ -147,6 +147,39 @@ const referralTotal = computed(() => Object.values(data.value?.referrals ?? {}).
 			<div class="pointer-events-none absolute -right-8 -top-8 h-48 w-48 rounded-full bg-white/10 blur-2xl" />
 			<div class="pointer-events-none absolute -bottom-8 right-32 h-40 w-40 rounded-full bg-violet-400/20 blur-xl" />
 		</div>
+
+		<!-- GK tests open right now: one tap to start -->
+		<section v-if="openTests.length" aria-labelledby="open-tests-title" class="space-y-3">
+			<h2 id="open-tests-title" class="flex items-center gap-2 text-base font-bold text-facade-800">
+				<span class="relative flex h-2.5 w-2.5"><span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-violet-400 opacity-75" /><span class="relative inline-flex h-2.5 w-2.5 rounded-full bg-violet-500" /></span>
+				GK test open now
+			</h2>
+			<div
+				v-for="t in openTests"
+				:key="t.name"
+				class="panel flex flex-wrap items-center gap-4 bg-gradient-to-r from-violet-50/80 via-white to-white p-5 ring-1 ring-violet-200"
+			>
+				<span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-violet-100 text-violet-600 ring-1 ring-violet-200">
+					<BookOpenCheck class="h-6 w-6" />
+				</span>
+				<div class="min-w-0 flex-1">
+					<p class="text-sm font-bold text-facade-800">
+						{{ t.paper }}<span v-if="t.attempt_no > 1" class="ml-1.5 text-xs font-bold text-amber-700">Retest {{ t.attempt_no - 1 }}</span>
+					</p>
+					<p class="text-xs text-facade-500">
+						{{ t.total_questions }} questions • {{ t.duration_minutes }} mins •
+						<template v-if="t.status === 'In Progress'">submit by {{ dateTime(t.deadline) }}</template>
+						<template v-else>closes {{ dateTime(t.window_end) }}</template>
+					</p>
+				</div>
+				<RouterLink
+					:to="`/exams/${t.name}/take`"
+					class="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-control bg-gradient-to-r from-indigo-600 to-violet-600 px-5 text-sm font-bold text-white shadow-sm transition-all hover:from-indigo-500 hover:to-violet-500 hover:shadow-card active:scale-[0.98] sm:w-auto"
+				>
+					<PlayCircle class="h-4 w-4" /> {{ t.status === "In Progress" ? "Continue test" : "Start test" }}
+				</RouterLink>
+			</div>
+		</section>
 
 		<!-- Gamified Standing Cards -->
 		<div v-if="data.kpi || data.star" class="grid gap-4 sm:grid-cols-2">
@@ -211,6 +244,7 @@ const referralTotal = computed(() => Object.values(data.value?.referrals ?? {}).
 						</span>
 					</div>
 					<dd class="figure mt-2 text-2xl font-black text-facade-800">{{ fmtPoints(data.month.points) }}</dd>
+					<p v-if="data.month.exam_points" class="mt-0.5 text-2xs text-facade-500">incl. {{ fmtPoints(data.month.exam_points) }} from GK tests</p>
 				</RouterLink>
 
 				<RouterLink to="/worklists?view=completed" class="panel-interactive flex flex-col justify-between p-4">
@@ -230,17 +264,20 @@ const referralTotal = computed(() => Object.values(data.value?.referrals ?? {}).
 			<section aria-labelledby="tests-title">
 				<h2 id="tests-title" class="mb-3 text-base font-bold text-facade-800">Upcoming GK Tests</h2>
 				<div v-if="!upcomingTests.length" class="panel p-5 text-center text-sm text-facade-500">
-					No tests scheduled right now.
+					No upcoming tests.
 				</div>
 				<ul v-else class="panel divide-y divide-slate-100 overflow-hidden">
-					<li v-for="t in upcomingTests" :key="t.name" class="flex items-center gap-3 p-4">
-						<div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-violet-50 text-violet-600 ring-1 ring-violet-200/50">
-							<Clock class="h-5 w-5" />
-						</div>
-						<div class="min-w-0 flex-1">
-							<p class="truncate text-sm font-bold text-facade-800">{{ t.paper }}</p>
-							<p class="truncate text-xs text-facade-500">Opens {{ dateTime(t.window_start) }} • {{ t.duration_minutes }} mins</p>
-						</div>
+					<li v-for="t in upcomingTests" :key="t.name">
+						<RouterLink to="/exams" class="group flex items-center gap-3 p-4 transition-colors hover:bg-slate-50/80">
+							<div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-violet-50 text-violet-600 ring-1 ring-violet-200/50">
+								<Clock class="h-5 w-5" />
+							</div>
+							<div class="min-w-0 flex-1">
+								<p class="truncate text-sm font-bold text-facade-800 transition-colors group-hover:text-action-600">{{ t.paper }}</p>
+								<p class="truncate text-xs text-facade-500">Opens {{ dateTime(t.window_start) }} • {{ t.duration_minutes }} mins</p>
+							</div>
+							<ChevronRight class="h-4 w-4 shrink-0 text-slate-300 group-hover:text-action-500" />
+						</RouterLink>
 					</li>
 				</ul>
 			</section>

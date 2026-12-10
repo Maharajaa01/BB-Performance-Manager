@@ -34,11 +34,17 @@ TEXT_MAX = 1000
 PROOF_EXTENSIONS = {"jpg", "jpeg", "png", "webp"}
 PROOF_MAX_BYTES = 5 * 1024 * 1024
 ACK_AUDIO_FIELD = "acknowledgement_audio"
+EXPLANATION_AUDIO_FIELD = "explanation_audio"
 # what the staff member says in the acknowledgement recording (shown in the app while recording)
 ACK_STATEMENT = "I have accepted the mistake. I will not repeat the mistake again."
 AUDIO_EXTENSIONS = {"webm", "ogg", "oga", "opus", "m4a", "mp4", "aac", "mp3", "wav"}
 AUDIO_MAX_BYTES = 5 * 1024 * 1024
-PROOF_FIELDS = {"proof_photo": "proof", ACK_AUDIO_FIELD: "ack-audio"}  # field -> file name suffix
+AUDIO_FIELDS = (ACK_AUDIO_FIELD, EXPLANATION_AUDIO_FIELD)
+PROOF_FIELDS = {  # field -> file name suffix
+	"proof_photo": "proof",
+	EXPLANATION_AUDIO_FIELD: "explanation-audio",
+	ACK_AUDIO_FIELD: "ack-audio",
+}
 
 
 # ---------------------------------------------------------------------------- pure rules
@@ -103,12 +109,14 @@ def record(
 	identified_by: str | None = None,
 	photo: tuple[str, bytes] | None = None,
 	ack_audio: tuple[str, bytes] | None = None,
+	explanation_audio: tuple[str, bytes] | None = None,
 ):
 	"""Record a manual mistake as the current user (management only, never on oneself).
 
-	``identified_by``, the photo proof and the acknowledgement audio (each ``(filename, content)``)
-	are required; both files are attached in the same transaction, so a mistake is never saved
-	without them. In the audio the staff member says ``ACK_STATEMENT``."""
+	``identified_by``, the mistake explanation audio and the acknowledgement audio (each
+	``(filename, content)``) are required; the photo proof is optional. The files are attached in
+	the same transaction, so a mistake is never saved without the required ones. In the
+	acknowledgement audio the staff member says ``ACK_STATEMENT``."""
 	ctx = permissions.require_can_manage(employee)
 
 	if request_id:
@@ -129,9 +137,10 @@ def record(
 		{"name": identified_by, "status": "Active", "designation": ["in", identifier_designations() or [""]]},
 	):
 		frappe.throw(_("Choose who identified the mistake from the list."))
-	if not photo:
-		frappe.throw(_("Take a photo as proof of the mistake."))
-	proof_ext = _check_proof(*photo)
+	proof_ext = _check_proof(*photo) if photo else None
+	if not explanation_audio:
+		frappe.throw(_("Record the mistake explanation audio."))
+	explanation_ext = _check_audio(*explanation_audio)
 	if not ack_audio:
 		frappe.throw(_("Record the staff member's acknowledgement audio."))
 	ack_ext = _check_audio(*ack_audio)
@@ -187,7 +196,9 @@ def record(
 	# re-read the stored values (e.g. "10:15" is stored as 10:15:00) so attaching the files does
 	# not look like a change to set-once fields such as the time
 	doc.reload()
-	_attach_proof(doc, proof_ext, photo[1])
+	if photo:
+		_attach_proof(doc, proof_ext, photo[1])
+	_attach_proof(doc, explanation_ext, explanation_audio[1], EXPLANATION_AUDIO_FIELD)
 	_attach_proof(doc, ack_ext, ack_audio[1], ACK_AUDIO_FIELD)
 	return doc
 
@@ -205,7 +216,7 @@ def _check_proof(filename: str, content: bytes) -> str:
 
 
 def _check_audio(filename: str, content: bytes) -> str:
-	"""Validate an acknowledgement audio upload and return its extension."""
+	"""Validate an audio upload (explanation or acknowledgement) and return its extension."""
 	ext = os.path.splitext(filename or "")[1].lower().lstrip(".")
 	if ext not in AUDIO_EXTENSIONS:
 		frappe.throw(_("Attach an audio recording (WebM, OGG, M4A, MP3 or WAV)."))
@@ -248,7 +259,7 @@ def _attach_proof(doc, ext: str, content: bytes, field: str = "proof_photo"):
 
 
 def save_proof(name: str, filename: str, content: bytes, field: str = "proof_photo") -> dict:
-	"""Attach the photo proof or the acknowledgement audio to an active mistake (replacing any
+	"""Attach the photo proof, the explanation audio or the acknowledgement audio to an active mistake (replacing any
 	earlier one). Only someone who manages the employee may do this; the file is private, so only
 	people who can see the mistake can open it."""
 	doc = frappe.get_doc(EMPLOYEE_MISTAKE, name)
@@ -257,7 +268,7 @@ def save_proof(name: str, filename: str, content: bytes, field: str = "proof_pho
 		frappe.throw(_("A cancelled mistake cannot be changed."))
 	if field not in PROOF_FIELDS:
 		frappe.throw(_("Unknown attachment."))
-	check = _check_audio if field == ACK_AUDIO_FIELD else _check_proof
+	check = _check_audio if field in AUDIO_FIELDS else _check_proof
 	_attach_proof(doc, check(filename, content), content, field)
 	return doc
 
@@ -506,6 +517,7 @@ EMPLOYEE_VIEW_FIELDS = (
 	"identified_by",
 	"identified_by_name",
 	"proof_photo",
+	"explanation_audio",
 	"acknowledgement_audio",
 	"recorded_by",
 	"recorded_on",

@@ -6,7 +6,9 @@ import {
 	BookOpenCheck,
 	Calendar,
 	ClipboardCheck,
+	ChevronRight,
 	Clock,
+	RotateCcw,
 	Users,
 } from "lucide-vue-next"
 import { computed } from "vue"
@@ -117,6 +119,29 @@ const podiums = computed(() =>
 			<h1 class="text-xl font-bold tracking-tight text-facade-800 lg:text-2xl">Team Performance Dashboard</h1>
 			<p class="mt-1 text-sm text-facade-500">{{ data.month.label }} • Real-time overview of academy staff</p>
 		</header>
+
+		<!-- Shortcut: failed GK tests waiting for a retest -->
+		<RouterLink
+			to="/team/failed-tests"
+			class="panel-interactive flex items-center gap-4 p-4 ring-1"
+			:class="data.totals.retest_due ? 'bg-rose-50/60 ring-rose-200' : 'ring-transparent'"
+		>
+			<span
+				class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ring-1"
+				:class="data.totals.retest_due ? 'bg-rose-100 text-rose-600 ring-rose-200' : 'bg-slate-100 text-slate-500 ring-slate-200'"
+			>
+				<RotateCcw class="h-5 w-5" />
+			</span>
+			<span class="min-w-0 flex-1">
+				<span class="block text-sm font-bold text-facade-800">Failed GK tests</span>
+				<span class="block text-xs text-facade-500">
+					{{ data.totals.retest_due ? `${plural(data.totals.retest_due, "employee")} waiting for a retest` : "No one is waiting for a retest" }}
+				</span>
+			</span>
+			<span v-if="data.totals.retest_due" class="figure text-2xl font-black text-rose-600">{{ data.totals.retest_due }}</span>
+			<span class="hidden text-xs font-bold text-action-600 sm:inline">{{ data.totals.retest_due ? "Give retest" : "View" }}</span>
+			<ChevronRight class="h-4 w-4 shrink-0 text-slate-400" />
+		</RouterLink>
 
 		<!-- 8 Colorful Metric Tiles -->
 		<dl class="grid grid-cols-2 gap-3.5 sm:grid-cols-4">

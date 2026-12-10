@@ -137,7 +137,7 @@ export async function call<T>(
 /** Multipart upload with progress (fetch has no upload progress, so this uses XHR). */
 export function upload<T>(
 	name: string,
-	file: Blob,
+	file: Blob | null,
 	fileName: string,
 	fields: Record<string, string | { file: Blob; name: string }>,
 	onProgress?: (fraction: number) => void,
@@ -149,7 +149,7 @@ export function upload<T>(
 			if (typeof v === "string") form.append(k, v)
 			else form.append(k, v.file, v.name)
 		}
-		form.append("file", file, fileName)
+		if (file) form.append("file", file, fileName)
 
 		xhr.open("POST", PREFIX + name)
 		xhr.withCredentials = true

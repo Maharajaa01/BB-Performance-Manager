@@ -1,7 +1,11 @@
 <script setup lang="ts">
-import { Check, Trophy, X, XCircle } from "lucide-vue-next"
+import { Check, RotateCcw, Trophy, X, XCircle } from "lucide-vue-next"
+import { ref, watch } from "vue"
+import { useRouter } from "vue-router"
 
 import { testResult } from "@/api/epms"
+import RetestDialog from "@/components/exams/RetestDialog.vue"
+import AppButton from "@/components/ui/AppButton.vue"
 import ErrorState from "@/components/ui/ErrorState.vue"
 import SkeletonBlock from "@/components/ui/SkeletonBlock.vue"
 import StatusPill from "@/components/ui/StatusPill.vue"
@@ -11,6 +15,13 @@ import { useLoad } from "@/lib/useLoad"
 const props = defineProps<{ name: string }>()
 const { data: r, error, load } = useLoad(() => testResult(props.name))
 const OPTIONS = ["A", "B", "C", "D"] as const
+const retestOpen = ref(false)
+
+// Notification links point here; a test that is open now goes straight to the exam screen.
+const router = useRouter()
+watch(r, (v) => {
+	if (v?.can_start) router.replace({ name: "exam-take", params: { name: props.name } })
+})
 </script>
 
 <template>
@@ -20,17 +31,26 @@ const OPTIONS = ["A", "B", "C", "D"] as const
 		<header>
 			<div class="flex flex-wrap items-center justify-between gap-3">
 				<div>
-					<h1 class="text-xl font-bold tracking-tight text-facade-800 lg:text-2xl">{{ r.paper }}</h1>
+					<h1 class="text-xl font-bold tracking-tight text-facade-800 lg:text-2xl">
+						{{ r.paper }}<span v-if="r.attempt_no > 1" class="ml-2 align-middle text-sm font-bold text-amber-700">Retest {{ r.attempt_no - 1 }}</span>
+					</h1>
 					<p class="mt-1 text-sm text-facade-500">
 						{{ r.employee_name }}<template v-if="r.submitted_on"> • Submitted {{ dateTime(r.submitted_on) }}</template
 						><template v-if="r.submit_reason === 'Time ran out'"> (auto-submitted on timeout)</template>
 					</p>
 				</div>
-				<StatusPill :status="r.result" class="text-sm px-3 py-1 font-bold" />
+				<StatusPill :status="r.result || (r.window_closed ? 'Missed' : r.status !== 'Submitted' ? r.status : '')" class="text-sm px-3 py-1 font-bold" />
 			</div>
 		</header>
 
-		<div v-if="!r.visible" class="panel p-6 text-center text-sm text-facade-600">{{ r.message }}</div>
+		<div v-if="r.can_start" class="panel p-6 text-center text-sm text-facade-600">Opening your test...</div>
+		<div v-else-if="r.status === 'Scheduled' && !r.window_closed" class="panel space-y-3 p-6 text-center text-sm text-facade-600">
+			<p>
+				This test opens <strong class="text-facade-800">{{ dateTime(r.window_start) }}</strong> and closes {{ dateTime(r.window_end) }}.
+			</p>
+			<RouterLink to="/exams" class="link inline-block text-xs font-bold">Go to my GK tests</RouterLink>
+		</div>
+		<div v-else-if="!r.visible" class="panel p-6 text-center text-sm text-facade-600">{{ r.message }}</div>
 		<template v-else>
 			<!-- Score Showcase Card -->
 			<section
@@ -51,6 +71,10 @@ const OPTIONS = ["A", "B", "C", "D"] as const
 							{{ fmtPoints(r.marks_obtained) }}<span class="text-lg text-slate-400">/{{ fmtPoints(r.total_marks) }}</span>
 						</p>
 						<p class="mt-1.5 text-xs font-semibold text-facade-500">{{ r.percentage }}% • Pass mark: {{ fmtPoints(r.passing_marks) }} marks</p>
+						<p v-if="!r.counts_in_ranking" class="mt-1 text-2xs font-semibold text-slate-500">Retest: not counted in Team Performance</p>
+						<p v-else-if="r.penalty_points" class="mt-1 text-2xs font-semibold text-rose-600">
+							+{{ fmtPoints(r.penalty_points) }} Team Performance penalty {{ r.penalty_points === 1 ? "point" : "points" }} ({{ r.incorrect }} wrong)
+						</p>
 					</div>
 				</div>
 
@@ -60,6 +84,23 @@ const OPTIONS = ["A", "B", "C", "D"] as const
 					<div class="min-w-0 py-2 sm:p-2"><dt class="truncate text-[0.625rem] font-bold uppercase sm:text-2xs sm:tracking-wider text-rose-600">Wrong</dt><dd class="figure text-lg font-black text-rose-600">{{ r.incorrect }}</dd></div>
 					<div class="min-w-0 py-2 sm:p-2"><dt class="truncate text-[0.625rem] font-bold uppercase sm:text-2xs sm:tracking-wider text-slate-400">Skipped</dt><dd class="figure text-lg font-black text-slate-500">{{ r.unanswered }}</dd></div>
 				</dl>
+			</section>
+
+			<!-- Retest -->
+			<section
+				v-if="r.result === 'Fail' && (r.retest || r.retest_due)"
+				class="panel flex flex-wrap items-center gap-3 p-4 text-sm ring-1"
+				:class="r.retest ? 'ring-indigo-200/80' : 'ring-amber-200/80 bg-amber-50/40'"
+				aria-label="Retest"
+			>
+				<RotateCcw class="h-5 w-5 shrink-0" :class="r.retest ? 'text-action-600' : 'text-amber-600'" />
+				<p v-if="r.retest" class="min-w-0 flex-1 text-facade-700">
+					Retest {{ r.retest.status === "Scheduled" ? "scheduled" : r.retest.status.toLowerCase() }}: opens {{ dateTime(r.retest.window_start) }}.
+					<RouterLink :to="r.retest.status === 'Submitted' ? `/exams/${r.retest.name}` : '/exams'" class="link font-semibold">View</RouterLink>
+				</p>
+				<p v-else-if="r.can_schedule_retest" class="min-w-0 flex-1 font-medium text-amber-800">{{ r.employee_name }} must take a retest. None is scheduled yet.</p>
+				<p v-else class="min-w-0 flex-1 font-medium text-amber-800">You need to take a retest for this paper. Your manager will schedule it.</p>
+				<AppButton v-if="r.can_schedule_retest" size="sm" @click="retestOpen = true"><RotateCcw class="h-3.5 w-3.5" /> Schedule Retest</AppButton>
 			</section>
 
 			<!-- Answer Key & Review -->
@@ -102,5 +143,6 @@ const OPTIONS = ["A", "B", "C", "D"] as const
 				</ol>
 			</section>
 		</template>
+		<RetestDialog :open="retestOpen" :test="r" @close="retestOpen = false" @scheduled="load()" />
 	</article>
 </template>

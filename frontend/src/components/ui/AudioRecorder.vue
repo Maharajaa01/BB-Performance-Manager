@@ -30,7 +30,8 @@ const TYPES: [string, string][] = [
 ]
 const chosen = TYPES.find(([t]) => typeof MediaRecorder !== "undefined" && MediaRecorder.isTypeSupported?.(t))
 
-const clock = computed(() => `${Math.floor(seconds.value / 60)}:${String(seconds.value % 60).padStart(2, "0")}`)
+const mmss = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`
+const clock = computed(() => `${mmss(seconds.value)} / ${mmss(props.maxSeconds)}`)
 
 function release() {
 	window.clearInterval(timer)

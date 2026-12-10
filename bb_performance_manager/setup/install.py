@@ -38,6 +38,7 @@ SETTINGS_DEFAULTS = {
 	"rework_days": 1,
 	"default_test_minutes": 30,
 	"default_question_seconds": 60,
+	"gk_wrong_answer_points": 1,
 	"result_visibility": "Right after submitting",
 	"results_final_after_days": 3,
 	"leaderboard_visibility": "Top three and their own rank",

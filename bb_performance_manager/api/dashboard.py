@@ -5,7 +5,7 @@ gathers them. Management figures cover the employees the caller manages.
 """
 
 import frappe
-from frappe.utils import add_days, cint, flt, getdate, now_datetime, today
+from frappe.utils import add_days, cint, flt, get_datetime, getdate, now_datetime, today
 
 from bb_performance_manager import permissions
 from bb_performance_manager.constants import (
@@ -21,7 +21,7 @@ from bb_performance_manager.constants import (
 	Referral,
 	Worklist,
 )
-from bb_performance_manager.services import notify, periods, ranking
+from bb_performance_manager.services import exams, notify, periods, ranking
 from bb_performance_manager.utils import get_settings
 
 
@@ -37,6 +37,7 @@ def _standing(period_type: str, employee: str | None):
 		"of": len(ranked),
 		"points": mine.points if mine else 0,
 		"mistakes": mine.mistakes if mine else 0,
+		"exam_points": flt(mine.get("exam_points")) if mine else 0,
 		"is_winner": bool(mine and mine.is_winner),
 		"winners_count": sum(1 for r in ranked if r.is_winner),
 		"podium": [
@@ -57,6 +58,7 @@ def employee() -> dict:
 	counted = {"employee": emp.name, "record_status": RecordStatus.ACTIVE}
 	# same counting rule as the leaderboard, so the two can never disagree
 	month_points, month_mistakes = ranking.mistake_totals(month, [emp.name]).get(emp.name, (0.0, 0))
+	month_exam_points = exams.penalty_totals(month, [emp.name]).get(emp.name, 0.0)
 	pending = frappe.get_all(
 		EMPLOYEE_MISTAKE,
 		filters={**counted, "acknowledgement_status": Ack.PENDING},
@@ -66,13 +68,35 @@ def employee() -> dict:
 	)
 	end_of_today = f"{today()} 23:59:59"
 	tasks_base = [["employee", "=", emp.name]]
-	exams_rows = frappe.get_all(
+	now = now_datetime()
+	exams_rows = []
+	# Only tests the employee can still take: a Scheduled one whose window closed is about to
+	# become Missed, an In Progress one past its deadline about to be auto-submitted.
+	for r in frappe.get_all(
 		GK_ALLOCATION,
 		filters={"employee": emp.name, "status": ["in", (Exam.SCHEDULED, Exam.IN_PROGRESS)]},
-		fields=["name", "paper", "status", "window_start", "window_end", "duration_minutes", "total_marks"],
+		fields=[
+			"name",
+			"paper",
+			"status",
+			"window_start",
+			"window_end",
+			"deadline",
+			"duration_minutes",
+			"total_questions",
+			"total_marks",
+			"attempt_no",
+		],
 		order_by="window_start asc",
-		limit=3,
-	)
+		limit=20,
+	):
+		if r.status == Exam.SCHEDULED and get_datetime(r.window_end) <= now:
+			continue
+		if r.status == Exam.IN_PROGRESS and r.deadline and exams.is_past_deadline(r.deadline, now):
+			continue  # time is up; it is submitted when opened or by the job
+		r["can_start"] = r.status == Exam.IN_PROGRESS or get_datetime(r.window_start) <= now
+		exams_rows.append(r)
+	exams_rows = exams_rows[:5]
 	return {
 		"employee": {k: emp.get(k) for k in ("name", "employee_name", "image", "department", "designation")},
 		"kpi": _standing(periods.MONTHLY, emp.name) if cint(settings.enable_monthly_kpi) else None,
@@ -80,7 +104,8 @@ def employee() -> dict:
 		"month": {
 			"period": month.as_dict(),
 			"mistakes": month_mistakes,
-			"points": month_points,
+			"points": flt(month_points) + month_exam_points,
+			"exam_points": month_exam_points,
 		},
 		"pending_acknowledgements": {
 			"count": frappe.db.count(EMPLOYEE_MISTAKE, {**counted, "acknowledgement_status": Ack.PENDING}),
@@ -229,6 +254,7 @@ def management() -> dict:
 			"upcoming_tests": frappe.db.count(
 				GK_ALLOCATION, in_scope([["status", "=", Exam.SCHEDULED], ["window_end", ">", now]])
 			),
+			"retest_due": frappe.db.count(GK_ALLOCATION, in_scope([["retest_due", "=", 1]])),
 		},
 		"departments": by_dept,
 		"categories": by_category,

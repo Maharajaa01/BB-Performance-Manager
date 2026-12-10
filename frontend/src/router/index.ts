@@ -93,6 +93,7 @@ export const router = createRouter({
 		{ path: "/team/meetings", name: "team-meetings", component: v("TeamMeetingsView"), meta: { title: "Meetings", management: true } },
 		{ path: "/team/verify", name: "team-verify", component: v("VerifyWorklistsView"), meta: { title: "Verify worklists", management: true } },
 		{ path: "/team/exams", name: "team-exams", component: v("TeamExamsView"), meta: { title: "GK tests", management: true } },
+		{ path: "/team/failed-tests", name: "team-failed-tests", component: v("FailedTestsView"), meta: { title: "Failed tests", management: true } },
 		{ path: "/team/questions", name: "team-questions", component: v("QuestionImportView"), meta: { title: "Question import", management: true } },
 		{ path: "/team/referrals", name: "team-referrals", component: v("ReviewReferralsView"), meta: { title: "Referrals", reviewer: true } },
 

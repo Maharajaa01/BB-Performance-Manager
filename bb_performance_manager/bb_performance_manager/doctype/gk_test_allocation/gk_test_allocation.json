@@ -17,6 +17,7 @@
   "batch",
   "allocated_by",
   "schedule_section",
+  "open_24_hours",
   "test_date",
   "window_start",
   "window_end",
@@ -42,6 +43,13 @@
   "marks_obtained",
   "percentage",
   "result",
+  "penalty_points",
+  "retest_section",
+  "attempt_no",
+  "retest_of",
+  "col_retest",
+  "retest_due",
+  "retest",
   "answers_section",
   "answers",
   "system_section",
@@ -62,6 +70,7 @@
   {
    "fieldname": "employee",
    "fieldtype": "Link",
+   "ignore_user_permissions": 1,
    "in_list_view": 1,
    "in_standard_filter": 1,
    "label": "Employee",
@@ -126,6 +135,14 @@
    "fieldname": "schedule_section",
    "fieldtype": "Section Break",
    "label": "Schedule"
+  },
+  {
+   "default": "0",
+   "description": "Opened when allocated and closed 24 hours later, instead of a fixed date and times.",
+   "fieldname": "open_24_hours",
+   "fieldtype": "Check",
+   "label": "Open for 24 hours",
+   "read_only": 1
   },
   {
    "fieldname": "test_date",
@@ -278,6 +295,55 @@
    "read_only": 1
   },
   {
+   "description": "Wrong answers x Settings > \"Penalty points per wrong GK answer\", fixed when the test is submitted. Counted in Team Performance by the submission date. Always 0 for a retest.",
+   "fieldname": "penalty_points",
+   "fieldtype": "Float",
+   "label": "Penalty points",
+   "read_only": 1
+  },
+  {
+   "fieldname": "retest_section",
+   "fieldtype": "Section Break",
+   "label": "Retest"
+  },
+  {
+   "default": "1",
+   "description": "1 for the first test; a retest counts up from the test it repeats.",
+   "fieldname": "attempt_no",
+   "fieldtype": "Int",
+   "label": "Attempt",
+   "read_only": 1
+  },
+  {
+   "fieldname": "retest_of",
+   "fieldtype": "Link",
+   "label": "Retest of",
+   "options": "GK Test Allocation",
+   "read_only": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "col_retest",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "0",
+   "description": "Failed and no retest scheduled yet.",
+   "fieldname": "retest_due",
+   "fieldtype": "Check",
+   "in_standard_filter": 1,
+   "label": "Retest due",
+   "read_only": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "retest",
+   "fieldtype": "Link",
+   "label": "Retest scheduled",
+   "options": "GK Test Allocation",
+   "read_only": 1
+  },
+  {
    "collapsible": 1,
    "fieldname": "answers_section",
    "fieldtype": "Section Break",
@@ -313,7 +379,7 @@
  "image_field": "employee_image",
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-11-14 12:00:00.000000",
+ "modified": "2026-12-01 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Bb Performance Manager",
  "name": "GK Test Allocation",

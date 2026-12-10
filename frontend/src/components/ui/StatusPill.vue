@@ -31,6 +31,7 @@ const TONES: Record<string, string> = {
 	"Follow-up Required": "penalty",
 	"Not Verified": "penalty",
 	Fail: "penalty",
+	"Retest Due": "penalty",
 	Overdue: "penalty",
 	// done
 	Agreed: "clean",
