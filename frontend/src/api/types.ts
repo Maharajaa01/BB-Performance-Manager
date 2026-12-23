@@ -91,6 +91,19 @@ export interface HistoryBlock {
 	periods_won: PeriodInfo[]
 	history: HistoryRow[]
 	current: { period: PeriodInfo; status: RankStatus; rank: number | null; of: number; points: number; mistakes: number }
+	/** The mistakes counted in the current period, newest first. */
+	mistake_list: Mistake[]
+	/** The same mistakes grouped by type, most points first. */
+	mistake_types: MistakeTypeTotal[]
+}
+
+/** One mistake type in an employee's current period: how often and how many points. */
+export interface MistakeTypeTotal {
+	mistake: string
+	category: string
+	source_type: Mistake["source_type"]
+	count: number
+	points: number
 }
 
 export type AckStatus = "Pending" | "Agreed" | "Disputed" | "Auto-Acknowledged"

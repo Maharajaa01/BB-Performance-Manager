@@ -66,6 +66,8 @@
   "default_test_minutes",
   "default_question_seconds",
   "gk_wrong_answer_points",
+  "gk_missed_test_points",
+  "gk_missed_retest_points",
   "col_exam",
   "result_visibility",
   "show_answer_review"
@@ -446,6 +448,22 @@
    "non_negative": 1
   },
   {
+   "default": "10",
+   "description": "Added to an employee's Team Performance penalty points when a first-attempt GK test closes without being taken. Counted in the period of the day the test window closed. 0: no penalty. A change applies to tests missed afterwards.",
+   "fieldname": "gk_missed_test_points",
+   "fieldtype": "Float",
+   "label": "Penalty points for a missed GK test",
+   "non_negative": 1
+  },
+  {
+   "default": "20",
+   "description": "Added to an employee's Team Performance penalty points when a retest closes without being taken. Counted in the period of the day the retest window closed. 0: no penalty. A change applies to retests missed afterwards.",
+   "fieldname": "gk_missed_retest_points",
+   "fieldtype": "Float",
+   "label": "Penalty points for a missed retest",
+   "non_negative": 1
+  },
+  {
    "fieldname": "col_exam",
    "fieldtype": "Column Break"
   },
@@ -467,7 +485,7 @@
  "index_web_pages_for_search": 0,
  "issingle": 1,
  "links": [],
- "modified": "2026-11-26 13:00:00.000000",
+ "modified": "2026-12-20 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Bb Performance Manager",
  "name": "Performance Management Settings",

@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { Crown, Trophy } from "lucide-vue-next"
+import { AlertTriangle, Crown, Trophy } from "lucide-vue-next"
 import { computed, ref } from "vue"
 
 import { employeeHistory } from "@/api/epms"
 import type { HistoryBlock } from "@/api/types"
+import MistakeRow from "@/components/mistakes/MistakeRow.vue"
 import EmptyState from "@/components/ui/EmptyState.vue"
 import ErrorState from "@/components/ui/ErrorState.vue"
 import PersonPhoto from "@/components/ui/PersonPhoto.vue"
@@ -24,6 +25,7 @@ const tabs = computed(() =>
 )
 const block = computed<HistoryBlock | null>(() => (data.value ? (data.value[tab.value] ?? data.value.kpi ?? data.value.star) : null))
 const unit = computed(() => (tab.value === "kpi" ? "month" : "week"))
+const maxTypePoints = computed(() => Math.max(1, ...(block.value?.mistake_types ?? []).map((t) => t.points)))
 </script>
 
 <template>
@@ -73,6 +75,43 @@ const unit = computed(() => (tab.value === "kpi" ? "month" : "week"))
 					</dd>
 				</div>
 			</dl>
+
+			<section aria-labelledby="mistakes-title">
+				<div class="mb-3 flex items-center gap-2">
+					<AlertTriangle class="h-4 w-4 text-rose-500" />
+					<h2 id="mistakes-title" class="text-base font-bold text-facade-800">
+						Mistakes this {{ unit }}
+						<span class="text-xs font-semibold text-facade-500">• {{ block.current.period.label }}</span>
+					</h2>
+				</div>
+				<div v-if="!block.mistake_list?.length" class="panel">
+					<EmptyState :title="`No mistakes this ${unit}`" :body="`Nothing has been recorded against ${data.own ? 'you' : 'this employee'} so far this ${unit}.`" />
+				</div>
+				<template v-else>
+					<ul class="panel mb-3 divide-y divide-slate-100 overflow-hidden" aria-label="Mistakes by type">
+						<li v-for="t in block.mistake_types ?? []" :key="t.mistake" class="px-4 py-3">
+							<div class="flex items-start gap-3">
+								<span class="min-w-0 flex-1">
+									<span class="block text-sm font-bold text-facade-800">{{ t.mistake }}</span>
+									<span class="block text-2xs text-facade-500">
+										{{ t.category }}<template v-if="t.source_type !== 'Manual'"> • System automated</template>
+									</span>
+								</span>
+								<span class="shrink-0 text-right">
+									<span class="figure block text-sm font-black text-rose-600">{{ t.count }}×</span>
+									<span class="block text-2xs font-semibold text-facade-500">{{ fmtPoints(t.points) }} {{ t.points === 1 ? "point" : "points" }}</span>
+								</span>
+							</div>
+							<div class="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100" aria-hidden="true">
+								<div class="h-full rounded-full bg-rose-400" :style="{ width: `${(t.points / maxTypePoints) * 100}%` }" />
+							</div>
+						</li>
+					</ul>
+					<ul class="space-y-2" aria-label="Mistake list">
+						<li v-for="m in block.mistake_list" :key="m.name"><MistakeRow :m="m" /></li>
+					</ul>
+				</template>
+			</section>
 
 			<section v-if="block.periods_won.length" aria-labelledby="won-title">
 				<div class="mb-3 flex items-center gap-2">

@@ -70,7 +70,7 @@ class Source:
 DEFAULT_CATEGORIES = (
 	("Discipline", "Conduct, punctuality of duties and following instructions."),
 	(
-		"Office Fit Culture",
+		"Office Culture Fit",
 		"Dress code, workspace upkeep and behaviour with colleagues, students and parents.",
 	),
 	("Critical Mistakes", "Errors that affect students, parents or academy records."),

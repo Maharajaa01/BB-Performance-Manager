@@ -12,6 +12,7 @@ import PersonPhoto from "@/components/ui/PersonPhoto.vue"
 import SheetDialog from "@/components/ui/SheetDialog.vue"
 import SkeletonBlock from "@/components/ui/SkeletonBlock.vue"
 import StatusPill from "@/components/ui/StatusPill.vue"
+import TimeField from "@/components/ui/TimeField.vue"
 import { dateTime, points as fmtPoints } from "@/lib/format"
 import { useToast } from "@/stores/toast"
 
@@ -239,10 +240,10 @@ async function allocate() {
 					<p class="mt-0.5">Closes: <strong class="text-facade-800">{{ dateTime(preview24.end) }}</strong></p>
 					<p class="mt-1 text-2xs text-facade-500">Let your staff know this window. The exact times are confirmed after you allocate.</p>
 				</div>
-				<div v-else class="grid grid-cols-3 gap-3">
-					<div class="col-span-3 sm:col-span-1"><label class="label" for="al-d">Date</label><input id="al-d" v-model="form.date" type="date" class="field text-xs" /></div>
-					<div><label class="label" for="al-s">Opens At</label><input id="al-s" v-model="form.start" type="time" class="field text-xs" /></div>
-					<div><label class="label" for="al-e">Closes At</label><input id="al-e" v-model="form.end" type="time" class="field text-xs" /></div>
+				<div v-else class="grid grid-cols-2 gap-3 sm:grid-cols-3">
+					<div class="col-span-2 sm:col-span-1"><label class="label" for="al-d">Date</label><input id="al-d" v-model="form.date" type="date" class="field text-xs" /></div>
+					<div><label class="label" for="al-s">Opens At</label><TimeField id="al-s" v-model="form.start" class="text-xs" /></div>
+					<div><label class="label" for="al-e">Closes At</label><TimeField id="al-e" v-model="form.end" class="text-xs" /></div>
 				</div>
 				<div class="grid grid-cols-3 gap-3">
 					<div><label class="label" for="al-du">Duration (min)</label><input id="al-du" v-model.number="form.duration" type="number" min="1" class="field text-xs" /></div>

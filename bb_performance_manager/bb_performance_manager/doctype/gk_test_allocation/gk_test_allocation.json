@@ -89,7 +89,7 @@
   {
    "fetch_from": "employee.image",
    "fieldname": "employee_image",
-   "fieldtype": "Attach Image",
+   "fieldtype": "Data",
    "hidden": 1,
    "label": "Employee Image",
    "read_only": 1
@@ -295,7 +295,7 @@
    "read_only": 1
   },
   {
-   "description": "Wrong answers x Settings > \"Penalty points per wrong GK answer\", fixed when the test is submitted. Counted in Team Performance by the submission date. Always 0 for a retest.",
+   "description": "Submitted: wrong answers x Settings > \"Penalty points per wrong GK answer\" (0 for a retest), counted by the submission date. Missed: Settings > \"Penalty points for a missed GK test\" (or \"... missed retest\"), counted by the day the window closed. Fixed when the test is submitted or missed.",
    "fieldname": "penalty_points",
    "fieldtype": "Float",
    "label": "Penalty points",
@@ -376,10 +376,9 @@
    "read_only": 1
   }
  ],
- "image_field": "employee_image",
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-01 12:00:00.000000",
+ "modified": "2026-12-21 22:30:00.000000",
  "modified_by": "Administrator",
  "module": "Bb Performance Manager",
  "name": "GK Test Allocation",

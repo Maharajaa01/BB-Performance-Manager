@@ -9,6 +9,7 @@ import AudioField from "@/components/ui/AudioField.vue"
 import MistakeTypePicker from "@/components/mistakes/MistakeTypePicker.vue"
 import PersonPhoto from "@/components/ui/PersonPhoto.vue"
 import PhotoField from "@/components/ui/PhotoField.vue"
+import TimeField from "@/components/ui/TimeField.vue"
 import { ACK_MAX_SECONDS, EXPLANATION_MAX_SECONDS } from "@/lib/acknowledgement"
 import { points as fmtPoints } from "@/lib/format"
 import { requestId } from "@/lib/useLoad"
@@ -197,7 +198,7 @@ async function save() {
 
 		<div class="grid grid-cols-2 gap-4">
 			<div><label class="label" for="rm-d">Date of Occurrence</label><input id="rm-d" v-model="form.date" type="date" class="field" :max="iso(today)" required /></div>
-			<div><label class="label" for="rm-t">Time</label><input id="rm-t" v-model="form.time" type="time" class="field" required /></div>
+			<div><label class="label" for="rm-t">Time</label><TimeField id="rm-t" v-model="form.time" /></div>
 		</div>
 
 		<div>

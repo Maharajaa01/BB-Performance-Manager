@@ -18,13 +18,16 @@ Marks: the paper row's marks (which default to the question's). No negative mark
 
 Retest: a failed test is flagged "Retest due" and its allocator (else the employee's managers) is
 told. Management then schedules the retest (``schedule_retest``), a new allocation linked back
-through ``retest_of`` with the next ``attempt_no``. Cancelling that retest makes it due again; a
-failed retest is due its own retest.
+through ``retest_of`` with the next ``attempt_no``. Cancelling or missing that retest makes it
+due again; a failed retest is due its own retest.
 
 Team Performance: each answer chosen wrong adds Settings > "Penalty points per wrong GK answer"
 to the employee's penalty points, fixed on the test as ``penalty_points`` when it is submitted
 and counted in the period of the submission date. Skipped questions add nothing. A retest adds
-no points and is left out of the GK average, so only the first attempt counts.
+no wrong-answer points and is left out of the GK average, so only the first attempt counts.
+A test that closes without being taken (Missed) adds Settings > "Penalty points for a missed GK
+test", or "Penalty points for a missed retest" when it was a retest, fixed on the test when it is
+marked Missed and counted in the period of the day its window closed.
 """
 
 import datetime
@@ -158,18 +161,29 @@ def _create(p, employee, batch, allocated_by, test_date, window_start, window_en
 	return doc
 
 
+def clock_12h(value) -> str:
+	"""12-hour time, e.g. 3:05 pm."""
+	dt = get_datetime(value)
+	return f"{dt.hour % 12 or 12}:{dt.minute:02d} {'am' if dt.hour < 12 else 'pm'}"
+
+
+def when_12h(value) -> str:
+	"""Site-formatted date with a 12-hour time, e.g. 15-12-2026, 3:05 pm."""
+	return f"{frappe.format_value(get_datetime(value).date(), {'fieldtype': 'Date'})}, {clock_12h(value)}"
+
+
 def _schedule_text(doc) -> str:
 	if cint(doc.open_24_hours):
 		return _("{0}, open now for 24 hours until {1} ({2} min)").format(
 			doc.paper,
-			frappe.format_value(doc.window_end, {"fieldtype": "Datetime"}),
+			when_12h(doc.window_end),
 			doc.duration_minutes,
 		)
 	return _("{0} on {1}, {2}-{3} ({4} min)").format(
 		doc.paper,
 		frappe.format_value(doc.test_date, {"fieldtype": "Date"}),
-		get_datetime(doc.window_start).strftime("%H:%M"),
-		get_datetime(doc.window_end).strftime("%H:%M"),
+		clock_12h(doc.window_start),
+		clock_12h(doc.window_end),
 		doc.duration_minutes,
 	)
 
@@ -328,7 +342,7 @@ def schedule_retest(
 
 
 def _retest_cancelled(doc):
-	"""A cancelled retest leaves the failed test owing one again."""
+	"""A cancelled or missed retest leaves the failed test owing one again."""
 	if not doc.retest_of:
 		return
 	failed = frappe.get_doc(GK_ALLOCATION, doc.retest_of, for_update=True)
@@ -396,7 +410,7 @@ def start(name: str):
 	if now < get_datetime(doc.window_start):
 		frappe.throw(
 			_("This test opens at {0}.").format(
-				frappe.format_value(doc.window_start, {"fieldtype": "Datetime"})
+				when_12h(doc.window_start)
 			)
 		)
 	if now >= get_datetime(doc.window_end):
@@ -599,6 +613,20 @@ def penalty_points(doc) -> float:
 	return cint(doc.incorrect) * max(flt(get_settings().gk_wrong_answer_points), 0)
 
 
+def missed_points(doc) -> float:
+	"""Team Performance points for a test that closed without being taken."""
+	s = get_settings()
+	return max(flt(s.gk_missed_retest_points if is_retest(doc) else s.gk_missed_test_points), 0)
+
+
+def mark_missed(doc):
+	doc.status = Exam.MISSED
+	doc.penalty_points = missed_points(doc)
+	doc.flags.epms_service = True
+	doc.save(ignore_permissions=True)
+	_retest_cancelled(doc)
+
+
 # ---------------------------------------------------------------------------- results
 def result_visible(doc, for_employee: bool) -> bool:
 	if doc.status != Exam.SUBMITTED:
@@ -690,13 +718,21 @@ def result(doc, for_employee: bool) -> dict:
 		rule = get_settings().result_visibility
 		out["message"] = (
 			_("Your result will be shown after the test window closes at {0}.").format(
-				frappe.format_value(doc.window_end, {"fieldtype": "Datetime"})
+				when_12h(doc.window_end)
 			)
 			if rule == Exam.RESULT_AFTER_WINDOW and doc.status == Exam.SUBMITTED
 			else _("Results for this test are shared by management.")
 			if doc.status == Exam.SUBMITTED
+			else _("This test closed at {0} without being taken.").format(when_12h(doc.window_end))
+			if doc.status == Exam.MISSED
 			else _("This test has not been submitted.")
 		)
+		if doc.status == Exam.MISSED:
+			out["penalty_points"] = flt(doc.penalty_points)
+			if out["penalty_points"]:
+				out["message"] += " " + _("{0} Team Performance penalty points added.").format(
+					f"{out['penalty_points']:g}"
+				)
 		return out
 	out.update(
 		{
@@ -766,9 +802,7 @@ def run_due() -> dict:
 	):
 		doc = frappe.get_doc(GK_ALLOCATION, name, for_update=True)
 		if doc.status == Exam.SCHEDULED:
-			doc.status = Exam.MISSED
-			doc.flags.epms_service = True
-			doc.save(ignore_permissions=True)
+			mark_missed(doc)
 			out["missed"] += 1
 	for r in frappe.get_all(
 		GK_ALLOCATION,
@@ -783,8 +817,8 @@ def run_due() -> dict:
 			frappe._dict(r),
 			_("Reminder: GK test {0} opens {1} and closes {2}.").format(
 				r.paper,
-				frappe.format_value(r.window_start, {"fieldtype": "Datetime"}),
-				get_datetime(r.window_end).strftime("%H:%M"),
+				when_12h(r.window_start),
+				clock_12h(r.window_end),
 			),
 			"exam_reminder",
 		)
@@ -798,16 +832,25 @@ FIRST_ATTEMPT = "ifnull(retest_of, '') = '' and ifnull(attempt_no, 1) <= 1"
 
 
 def penalty_totals(period, employees) -> dict[str, float]:
-	"""{employee: wrong-answer penalty points} of first-attempt tests submitted in ``period``."""
+	"""{employee: GK penalty points} in ``period``: wrong answers of first-attempt tests submitted
+	in it, plus missed tests and retests whose window closed in it."""
 	employees = list(employees or [])
 	if not employees:
 		return {}
 	data = frappe.db.sql(
 		f"""select employee, sum(penalty_points) from `tab{GK_ALLOCATION}`
-		where employee in %(e)s and status = %(s)s and {FIRST_ATTEMPT}
-			and date(submitted_on) between %(start)s and %(end)s
+		where employee in %(e)s and (
+			(status = %(s)s and {FIRST_ATTEMPT} and date(submitted_on) between %(start)s and %(end)s)
+			or (status = %(m)s and date(window_end) between %(start)s and %(end)s)
+		)
 		group by employee""",
-		{"e": tuple(employees), "s": Exam.SUBMITTED, "start": period.start, "end": period.end},
+		{
+			"e": tuple(employees),
+			"s": Exam.SUBMITTED,
+			"m": Exam.MISSED,
+			"start": period.start,
+			"end": period.end,
+		},
 	)
 	return {emp: flt(points) for emp, points in data if flt(points)}
 

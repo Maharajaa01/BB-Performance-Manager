@@ -4,6 +4,7 @@ import { ref, watch } from "vue"
 import { papers, scheduleRetest } from "@/api/epms"
 import AppButton from "@/components/ui/AppButton.vue"
 import SheetDialog from "@/components/ui/SheetDialog.vue"
+import TimeField from "@/components/ui/TimeField.vue"
 import { points as fmtPoints } from "@/lib/format"
 import { useToast } from "@/stores/toast"
 
@@ -78,10 +79,10 @@ async function save() {
 					</option>
 				</select>
 			</div>
-			<div class="grid grid-cols-3 gap-3">
-				<div class="col-span-3 sm:col-span-1"><label class="label" for="rt-d">Date</label><input id="rt-d" v-model="form.date" type="date" class="field text-xs" /></div>
-				<div><label class="label" for="rt-s">Opens At</label><input id="rt-s" v-model="form.start" type="time" class="field text-xs" /></div>
-				<div><label class="label" for="rt-e">Closes At</label><input id="rt-e" v-model="form.end" type="time" class="field text-xs" /></div>
+			<div class="grid grid-cols-2 gap-3 sm:grid-cols-3">
+				<div class="col-span-2 sm:col-span-1"><label class="label" for="rt-d">Date</label><input id="rt-d" v-model="form.date" type="date" class="field text-xs" /></div>
+				<div><label class="label" for="rt-s">Opens At</label><TimeField id="rt-s" v-model="form.start" class="text-xs" /></div>
+				<div><label class="label" for="rt-e">Closes At</label><TimeField id="rt-e" v-model="form.end" class="text-xs" /></div>
 			</div>
 			<div class="grid grid-cols-2 gap-3">
 				<div>

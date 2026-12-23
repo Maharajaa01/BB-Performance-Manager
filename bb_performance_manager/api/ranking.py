@@ -189,8 +189,46 @@ def employee_history(employee: str | None = None) -> dict:
 				"mistakes": mine.mistakes if mine else 0,
 				"exam_points": flt(mine.get("exam_points")) if mine else 0,
 			},
+			**_period_mistakes(employee, current),
 		}
 	return out
+
+
+def _period_mistakes(employee: str, period: periods.Period) -> dict:
+	"""The mistakes behind the period's points (same rule as the ranking), newest first, and a
+	breakdown by mistake type, most points first."""
+	from bb_performance_manager.constants import EMPLOYEE_MISTAKE
+	from bb_performance_manager.services import mistakes
+
+	names = frappe.db.sql_list(
+		f"""select m.name from `tab{EMPLOYEE_MISTAKE}` m
+		where m.employee = %(employee)s and m.mistake_date between %(start)s and %(end)s
+			and {ranking.counted_condition("m")}""",
+		{"employee": employee, "start": period.start, "end": period.end},
+	)
+	rows = (
+		frappe.get_all(
+			EMPLOYEE_MISTAKE,
+			filters={"name": ["in", names]},
+			fields=list(mistakes.EMPLOYEE_VIEW_FIELDS),
+			order_by="mistake_date desc, creation desc",
+			ignore_permissions=True,
+		)
+		if names
+		else []
+	)
+	by_type: dict[str, dict] = {}
+	for r in rows:
+		t = by_type.setdefault(
+			r.mistake,
+			{"mistake": r.mistake, "category": r.category, "source_type": r.source_type, "count": 0, "points": 0.0},
+		)
+		t["count"] += 1
+		t["points"] += flt(r.points)
+	return {
+		"mistake_list": rows,
+		"mistake_types": sorted(by_type.values(), key=lambda t: (-t["points"], -t["count"], t["mistake"])),
+	}
 
 
 @frappe.whitelist(methods=["GET"])

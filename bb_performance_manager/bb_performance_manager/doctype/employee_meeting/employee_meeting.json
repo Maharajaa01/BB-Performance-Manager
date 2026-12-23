@@ -77,7 +77,7 @@
   {
    "fetch_from": "employee.image",
    "fieldname": "employee_image",
-   "fieldtype": "Attach Image",
+   "fieldtype": "Data",
    "hidden": 1,
    "label": "Employee Image",
    "read_only": 1
@@ -316,10 +316,9 @@
    "read_only": 1
   }
  ],
- "image_field": "employee_image",
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-01 12:00:00.000000",
+ "modified": "2026-12-21 22:30:00.000000",
  "modified_by": "Administrator",
  "module": "Bb Performance Manager",
  "name": "Employee Meeting",

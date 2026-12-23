@@ -155,7 +155,7 @@ def result(name: str) -> dict:
 		)
 		if closed:
 			out["message"] = _("This test closed at {0} without being taken.").format(
-				frappe.format_value(doc.window_end, {"fieldtype": "Datetime"})
+				exams.when_12h(doc.window_end)
 			)
 	return out
 

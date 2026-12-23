@@ -102,6 +102,7 @@ def make_employee(w, key, *roles, reports_to=None, joined=None, department=None)
 			"company": w.company,
 			"status": "Active",
 			"user_id": email,
+			"company_email": email,
 			"reports_to": reports_to,
 			"create_user_permission": 0,
 		}
@@ -2355,6 +2356,23 @@ def test_gk_retest(w):
 	orig.reload()
 	check(orig.retest_due and not orig.retest, "cancelled retest is due again")
 
+	# a retest closing untaken adds the missed-retest points and is due again
+	set_setting("gk_missed_retest_points", 20)
+	with as_user(w.mgr.user):
+		skipped = api.retest(failed, day, "10:00", "11:00")["name"]
+	frappe.db.set_value("GK Test Allocation", skipped, "window_end", add_to_date(now_datetime(), minutes=-1))
+	exams.run_due()
+	missed = frappe.db.get_value("GK Test Allocation", skipped, ["status", "penalty_points"], as_dict=True)
+	check(missed.status == "Missed" and missed.penalty_points == 20, f"missed retest: 20 points {missed}")
+	orig.reload()
+	check(orig.retest_due and not orig.retest, "missed retest is due again")
+	after_missed = next(r for r in ranking.compute(month, [w.ex3.employee]))
+	check(after_missed.points == after.points + 20, "missed retest counted in Team Performance")
+	with as_user(w.mgr.user):
+		res = api.result(skipped)
+		check(res["penalty_points"] == 20 and "20" in res["message"], f"missed retest result {res}")
+	after = after_missed
+
 	# a passed test needs no retest; a failed retest is due its own
 	with as_user(w.mgr.user):
 		second = api.retest(failed, now.date(), (now - dt.timedelta(minutes=5)).strftime("%H:%M:%S"), "23:59:00", duration_minutes=1)
@@ -2416,6 +2434,7 @@ def test_gk_timing_and_scheduler(w):
 
 	# scheduler: expired attempt submitted, unstarted closed test missed, upcoming reminded
 	frappe.db.set_value("GK Test Allocation", n3, "deadline", add_to_date(now_datetime(), minutes=-5))
+	set_setting("gk_missed_test_points", 10)
 	frappe.db.set_value("GK Test Allocation", n4, "window_end", add_to_date(now_datetime(), minutes=-1))
 	out = exams.run_due()
 	check(
@@ -2423,6 +2442,10 @@ def test_gk_timing_and_scheduler(w):
 		"expired attempt auto-submitted",
 	)
 	check(frappe.db.get_value("GK Test Allocation", n4, "status") == "Missed", "never started -> Missed")
+	check(
+		frappe.db.get_value("GK Test Allocation", n4, "penalty_points") == 10,
+		"missed first attempt: Settings > missed GK test points",
+	)
 	check(out["auto_submitted"] >= 1 and out["missed"] >= 1, f"summary {out}")
 	with as_user(w.ex4.user):
 		expect_error(exams.start, n4, contains="missed")

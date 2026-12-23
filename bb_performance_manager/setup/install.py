@@ -39,6 +39,8 @@ SETTINGS_DEFAULTS = {
 	"default_test_minutes": 30,
 	"default_question_seconds": 60,
 	"gk_wrong_answer_points": 1,
+	"gk_missed_test_points": 10,
+	"gk_missed_retest_points": 20,
 	"result_visibility": "Right after submitting",
 	"results_final_after_days": 3,
 	"leaderboard_visibility": "Top three and their own rank",
