@@ -140,7 +140,7 @@ def test_names() -> list[dict]:
 	counts = {
 		r.category: r.n
 		for r in frappe.get_all(
-			GK_QUESTION, fields=["category", "count(name) as n"], group_by="category", order_by="category asc"
+			GK_QUESTION, fields=["category", {"COUNT": "name", "as": "n"}], group_by="category", order_by="category asc"
 		)
 	}
 	return [

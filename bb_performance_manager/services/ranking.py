@@ -248,7 +248,7 @@ def snapshot_rows(period: Period) -> list[frappe._dict]:
 			"ranked",
 			"is_winner",
 		],
-		order_by="ranked desc, `rank` asc, points asc, employee_name asc",
+		order_by="ranked desc, rank asc, points asc, employee_name asc",
 		ignore_permissions=True,
 	)
 	images = dict(
@@ -344,7 +344,7 @@ def win_counts(period_type: str, employees=None) -> dict[str, int]:
 	rows = frappe.get_all(
 		RANKING,
 		filters=filters,
-		fields=["employee", "count(*) as wins"],
+		fields=["employee", {"COUNT": "*", "as": "wins"}],
 		group_by="employee",
 		ignore_permissions=True,
 	)

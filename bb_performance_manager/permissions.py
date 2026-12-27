@@ -279,3 +279,9 @@ def has_staff_referral_permission(doc, ptype="read", user=None, debug=False):
 	if ptype in ("read", "print", "export", "report"):
 		return referrals.can_read(doc, user)
 	return get_context(user).is_admin
+
+
+def check_app_permission():
+	"""Shows the Performance tile on the apps screen only to management and linked employees."""
+	ctx = get_context()
+	return ctx.user != "Guest" and bool(ctx.is_management or ctx.employee)

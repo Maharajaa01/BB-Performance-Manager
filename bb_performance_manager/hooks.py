@@ -285,3 +285,16 @@ after_request = ["bb_performance_manager.http.after_request"]
 # ------------
 # List of apps whose translatable strings should be excluded from this app's translations.
 # ignore_translatable_strings_from = []
+
+# Tile on the apps screen
+add_to_apps_screen = [
+	{
+		"name": "bb_performance_manager",
+		"logo": "/assets/bb_performance_manager/performance/icons/icon-192.png",
+		"title": "Performance",
+		"route": "/performance",
+		"desk_route": "/desk/performance-manager",
+		"has_permission": "bb_performance_manager.permissions.check_app_permission",
+		"sequence_id": 0.3,
+	}
+]

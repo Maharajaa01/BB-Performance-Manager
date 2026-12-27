@@ -12,6 +12,12 @@ watch(
 	() => props.src,
 	() => (failed.value = false),
 )
+/** Staff photos are private files that colleagues may not open directly, so the server sends them. */
+const url = computed(() =>
+	props.src?.startsWith("/private/files/")
+		? `/api/method/bb_performance_manager.api.session.photo?src=${encodeURIComponent(props.src)}`
+		: props.src,
+)
 const show = computed(() => !!props.src && !failed.value)
 const style = computed(() => ({ width: `${props.size}px`, height: `${props.size}px`, fontSize: `${Math.max(11, props.size * 0.36)}px` }))
 
@@ -43,7 +49,7 @@ const gradientClass = computed(() => {
 		:class="[show ? 'bg-slate-100' : `bg-gradient-to-br ${gradientClass}`, ring]"
 		:style="style"
 	>
-		<img v-if="show" :src="src!" :alt="name || ''" class="h-full w-full object-cover" loading="lazy" @error="failed = true" />
+		<img v-if="show" :src="url!" :alt="name || ''" class="h-full w-full object-cover" loading="lazy" @error="failed = true" />
 		<span v-else aria-hidden="true" class="condensed text-white drop-shadow-xs">{{ initials(name) }}</span>
 		<span v-if="!show" class="sr-only">{{ name }}</span>
 	</span>

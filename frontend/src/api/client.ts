@@ -124,6 +124,7 @@ export async function call<T>(
 		response = await fetch(url, init)
 	} catch (e) {
 		if ((e as Error).name === "AbortError") throw e
+		if (/taking too long/.test((e as Error).message)) throw new ApiError((e as Error).message)
 		throw new ApiError("Cannot reach the server. Check your connection and try again.")
 	}
 	const payload = parse(await response.text())
@@ -161,6 +162,8 @@ export function upload<T>(
 		xhr.upload.onprogress = (e) => {
 			if (e.lengthComputable && onProgress) onProgress(e.loaded / e.total)
 		}
+		xhr.timeout = 5 * 60_000
+		xhr.ontimeout = () => reject(new ApiError("The upload is taking too long. Check your connection and try again."))
 		xhr.onerror = () => reject(new ApiError("Upload failed. Check your connection and try again."))
 		xhr.onabort = () => reject(new ApiError("Upload cancelled."))
 		xhr.onload = () => {
